@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { advanceFrame } from './frameClock'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -10,18 +11,18 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { makePortalVisual } from './portal'
 
 export type Weather = 'rain' | 'storm' | 'snow'
-export type Showcase = { setLocation: (location: 'pool' | 'portal') => void; setWeather: (weather: Weather) => void; setPaused: (paused: boolean) => void; setQuality: (quality: boolean) => void; dispose: () => void }
+export type Showcase = { setLocation: (location: 'pool' | 'portal') => void; setWeather: (weather: Weather) => void; setPaused: (paused: boolean) => void; setQuality: (quality: boolean) => void; setPreview: (preview: boolean) => void; dispose: () => void }
 
 /** A presentation scene using AGASSU's actual portal shader, GLB assets and PBR tiles. */
-export async function createShowcase(host: HTMLElement, onReady: () => void): Promise<Showcase> {
+export async function createShowcase(host: HTMLElement, onReady: () => void, options: { quality?: boolean; paused?: boolean; preview?: boolean; onPortalStatus?: (status: 'loading' | 'ready' | 'error') => void } = {}): Promise<Showcase> {
   const mobile = host.clientWidth < 700
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1.15 : 1.5))
+  const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, options.quality ? 1.5 : 1))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.3
-  renderer.shadowMap.enabled = !mobile
+  renderer.shadowMap.enabled = !!options.quality
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.domElement.setAttribute('aria-label', 'Interactive AGASSU pool and portal: drag to look around')
   host.appendChild(renderer.domElement)
@@ -29,14 +30,23 @@ export async function createShowcase(host: HTMLElement, onReady: () => void): Pr
   scene.background = new THREE.Color('#171d1e')
   scene.fog = new THREE.FogExp2('#374441', .014)
   const camera = new THREE.PerspectiveCamera(46, 1, .1, 150)
-  const composer = new EffectComposer(renderer)
-  composer.addPass(new RenderPass(scene, camera))
-  const bloom = new UnrealBloomPass(new THREE.Vector2(800,600), .18, .3, 2)
-  composer.addPass(bloom)
-  composer.addPass(new OutputPass())
+  // Allocate postprocessing buffers only when the visitor requests high quality.
+  let composer: EffectComposer | undefined, bloom: UnrealBloomPass | undefined
+  function ensureComposer() {
+    if (composer) return composer
+    composer = new EffectComposer(renderer)
+    composer.addPass(new RenderPass(scene, camera))
+    bloom = new UnrealBloomPass(new THREE.Vector2(800,600), .18, .3, 2)
+    composer.addPass(bloom)
+    composer.addPass(new OutputPass())
+    return composer
+  }
   const textures = new Set<THREE.Texture>()
   const textureLoader = new THREE.TextureLoader()
-  let disposed = false, paused = reduced, visible = true, quality = !mobile, selectedWeather: Weather = 'rain', dirty = true
+  const diagnostics = import.meta.env.DEV && new URLSearchParams(window.location.search).has('diagnostics')
+  let renderCount = 0
+  let disposed = false, paused = options.paused ?? reduced, visible = true, quality = options.quality ?? false, selectedWeather: Weather = 'rain', dirty = true
+  let preview = options.preview ?? false, resolutionScale = 1
   let location: 'pool' | 'portal' = 'pool', stormStarted = 0
   let mixer: THREE.AnimationMixer | undefined
   let character: THREE.Object3D | undefined
@@ -108,8 +118,15 @@ export async function createShowcase(host: HTMLElement, onReady: () => void): Pr
     scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve,24,.065,8,false),railMaterial))
   }
   for(let y=-1.5;y<.8;y+=.5)box(.09,.07,1.2,8.3,y,3.4,railMaterial)
-  const reflection = new Reflector(new THREE.PlaneGeometry(17.5,41.5), { color:0x82a9a0, textureWidth:mobile?384:1024, textureHeight:mobile?384:1024, clipBias:.004 })
+  const reflection = new Reflector(new THREE.PlaneGeometry(17.5,41.5), { color:0x82a9a0, textureWidth:mobile?256:512, textureHeight:mobile?256:512, clipBias:.004 })
   reflection.rotation.x=-Math.PI/2;reflection.position.set(0,-.25,-13);scene.add(reflection)
+  // Keep real reflections in light mode, but reuse their texture between updates.
+  // Water ripples still animate on every frame; only the second scene render is limited.
+  const renderReflection = reflection.onBeforeRender.bind(reflection)
+  let reflectionDue = true, reflectionTime = -Infinity, reflectionCount = 0
+  reflection.onBeforeRender = (...args) => {
+    if (reflectionDue) { renderReflection(...args); reflectionCount++; reflectionDue = false }
+  }
   const reflectionMaterial = reflection.material as THREE.ShaderMaterial
   reflectionMaterial.transparent=true
   reflectionMaterial.uniforms.uRipple={value:0}
@@ -178,7 +195,7 @@ export async function createShowcase(host: HTMLElement, onReady: () => void): Pr
       if(channel==='Color'){t.colorSpace=THREE.SRGBColorSpace;material.map=t}
       if(channel==='NormalGL')material.normalMap=t
       if(channel==='Roughness')material.roughnessMap=t
-      material.needsUpdate=true;dirty=true
+      material.needsUpdate=true;dirty=true;wake()
     }))
   }
   void loadMaterial(poolTile,'backrooms').catch(error=>console.warn('AGASSU Backrooms material unavailable',error))
@@ -186,8 +203,10 @@ export async function createShowcase(host: HTMLElement, onReady: () => void): Pr
   function loadPortalAssets(){
   if(portalAssetsStarted)return
   portalAssetsStarted=true
-  void Promise.all([loadMaterial(tile,'transit'),loadMaterial(metal,'metal')]).catch(error=>console.warn('AGASSU station material unavailable',error))
-  void loader.loadAsync('/media/game/portal.glb').then(gltf=>{
+   options.onPortalStatus?.('loading')
+   const pendingAssets: Promise<unknown>[] = []
+  pendingAssets.push(Promise.all([loadMaterial(tile,'transit'),loadMaterial(metal,'metal')]))
+  pendingAssets.push(loader.loadAsync('/media/game/portal.glb').then(gltf=>{
     if(disposed){disposeObject(gltf.scene);return}
     const model=gltf.scene;let bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3())
     if(size.x<Math.min(size.y,size.z))model.rotation.y=Math.PI/2
@@ -197,9 +216,9 @@ export async function createShowcase(host: HTMLElement, onReady: () => void): Pr
     model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale)
     model.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;o.receiveShadow=true}})
     frameHolder.add(model)
-    dirty=true
-  }).catch(error=>console.warn('AGASSU portal frame unavailable',error))
-  void loader.loadAsync('/media/game/hero.glb').then(async gltf=>{
+    dirty=true;wake()
+  }))
+  pendingAssets.push(loader.loadAsync('/media/game/hero.glb').then(async gltf=>{
     if(disposed){disposeObject(gltf.scene);return}
     const model=gltf.scene
     const animation=(await loader.loadAsync('/media/game/idle.glb')).animations[0]
@@ -211,31 +230,57 @@ export async function createShowcase(host: HTMLElement, onReady: () => void): Pr
     const centered=new THREE.Group();centered.add(model);centered.position.set(-center.x,-bounds.min.y,-center.z)
     const holder=new THREE.Group();holder.position.set(2.3,.08,.5);holder.rotation.y=2.8;holder.scale.setScalar(scale);holder.add(centered);portalWorld.add(holder);character=holder
     model.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;o.receiveShadow=true}})
-    dirty=true
-  }).catch(error=>console.warn('AGASSU character unavailable',error))
+    dirty=true;wake()
+  }))
+   void Promise.allSettled(pendingAssets).then(results=>{if(!disposed)options.onPortalStatus?.(results.some(r=>r.status==='rejected')?'error':'ready')})
   }
-  let pointerX=0,pointerY=0,dragX=0,downX=0,dragging=false,elapsed=0,last=0,frame=0
+  let pointerX=0,pointerY=0,dragX=0,downX=0,dragging=false,elapsed=0,last=0,lastDraw=0,frame=0,firstFrame=true
+  let sampleFrames=0,sampleDuration=0
   const look=new THREE.Vector3()
   const resize=()=>{
     const w=host.clientWidth,h=host.clientHeight
     if(!w||!h)return
-    camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);composer.setSize(w,h);dirty=true
+    camera.aspect=w/h;camera.updateProjectionMatrix()
+    // Bound pixel work on large/Retina screens, keeping the CSS canvas full size.
+    const ratio=quality&&!preview?Math.min(devicePixelRatio,1.5):Math.min(devicePixelRatio,1,Math.sqrt(921600/(w*h)))*resolutionScale
+    renderer.setPixelRatio(ratio);renderer.setSize(w,h);composer?.setPixelRatio(ratio);composer?.setSize(w,h)
+    reflection.getRenderTarget().setSize(quality&&!preview?1024:mobile?256:512,quality&&!preview?1024:mobile?256:512)
+    reflectionTime=-Infinity;dirty=true
+    if(!firstFrame)wake()
   }
   const observer=new ResizeObserver(resize);observer.observe(host);resize()
-  const intersection=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting},{threshold:.01});intersection.observe(host)
+  const intersection=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;wake()},{threshold:.01});intersection.observe(host)
+  const visibilityChange=()=>wake()
+  document.addEventListener('visibilitychange',visibilityChange)
   const move=(e:PointerEvent)=>{
     const rect=host.getBoundingClientRect();pointerX=(e.clientX-rect.left)/rect.width-.5;pointerY=(e.clientY-rect.top)/rect.height-.5
     if(dragging) {dragX=THREE.MathUtils.clamp(dragX+(e.clientX-downX)*.008,-2.5,2.5);downX=e.clientX}
   }
   const down=(e:PointerEvent)=>{dragging=true;downX=e.clientX;renderer.domElement.setPointerCapture(e.pointerId)}
   const up=()=>{dragging=false}
-  host.addEventListener('pointermove',move);renderer.domElement.addEventListener('pointerdown',down);renderer.domElement.addEventListener('pointerup',up);renderer.domElement.addEventListener('pointercancel',up)
-  const tick=(now:number)=>{
+  const pointerHost = host.parentElement ?? host
+  pointerHost.addEventListener('pointermove',move);renderer.domElement.addEventListener('pointerdown',down);renderer.domElement.addEventListener('pointerup',up);renderer.domElement.addEventListener('pointercancel',up)
+  function wake() {
     if(disposed)return
+    if(!visible||document.hidden||(paused&&!dirty)) {cancelAnimationFrame(frame);frame=0;return}
+    if(!frame){last=0;lastDraw=0;sampleFrames=0;sampleDuration=0;frame=requestAnimationFrame(tick)}
+  }
+  const tick=(now:number)=>{
+    frame=0
+    if(disposed||!visible||document.hidden||(paused&&!dirty))return
     frame=requestAnimationFrame(tick)
-    if(now-last<(quality?1000/50:1000/30))return
-    const dt=Math.min((now-last)/1000,.05);last=now
-    if(!visible||document.hidden||(paused&&!dirty))return
+    const timing=advanceFrame(now,last,quality?60:30)
+    if(!timing)return
+    const drawInterval=lastDraw?now-lastDraw:1000/30
+    const dt=Math.min(drawInterval/1000,.05);lastDraw=now;last=timing.time
+    // Lower resolution only after sustained missed frames, never on a single loading spike.
+    if(!quality&&!paused){
+      sampleFrames++;sampleDuration+=drawInterval
+      if(sampleFrames>=90){
+        if(sampleDuration/sampleFrames>47&&resolutionScale>.65){resolutionScale=Math.max(.65,resolutionScale*.8);resize()}
+        sampleFrames=0;sampleDuration=0
+      }
+    }
     const weather:Weather|'clear'=location==='portal'?selectedWeather:'clear'
     poolWorld.visible=poolLights.visible=location==='pool';portalWorld.visible=location==='portal'
     if(!paused)elapsed+=dt
@@ -265,22 +310,31 @@ export async function createShowcase(host: HTMLElement, onReady: () => void): Pr
     const narrow=host.clientWidth<700
     const target=location==='pool'?new THREE.Vector3(narrow?1:-1.8,2.9,narrow?24:18):new THREE.Vector3(narrow?4:1.3,4.7,narrow?20:14)
     target.x+=paused?0:pointerX*1.1+dragX;target.y+=paused?0:pointerY*-.55
-    camera.position.lerp(target,.045)
+    camera.position.lerp(target,1-Math.exp(-2.8*dt))
     look.set(location==='pool'?0:narrow?4:1.4,location==='pool'?1:3.15,location==='pool'?-22:-6);camera.lookAt(look)
     if(character)character.visible=location==='portal'
-    reflection.visible=quality&&location==='pool'
-    lowWater.visible=!quality
-    bloom.enabled=quality
-    composer.render()
+    reflection.visible=location==='pool'
+    lowWater.visible=false
+    reflectionDue=quality||dirty||now-reflectionTime>=100
+    if(reflectionDue)reflectionTime=now
+    if(quality)ensureComposer().render();else renderer.render(scene,camera)
+    if(diagnostics) {
+      host.dataset.renderCount=String(++renderCount);host.dataset.shadows=String(renderer.shadowMap.enabled)
+      host.dataset.reflectionCount=String(reflectionCount);host.dataset.pixelRatio=renderer.getPixelRatio().toFixed(2)
+      host.dataset.preview=String(preview)
+    }
+    if(firstFrame){firstFrame=false;onReady()}
     dirty=false
+    if(paused){cancelAnimationFrame(frame);frame=0}
   }
   camera.position.set(mobile?2:0,3.4,mobile?24:19)
-  tick(0);onReady()
+  wake()
   return {
-    setLocation(next){location=next;if(next==='portal')loadPortalAssets();dirty=true},
-    setWeather(next){selectedWeather=next;stormStarted=elapsed;precipitation.uniforms.snow.value=next==='snow'?1:0;dirty=true},
-    setPaused(next){paused=next;dirty=true},
-    setQuality(next){quality=next;renderer.setPixelRatio(Math.min(devicePixelRatio,next?1.5:1));resize()},
-    dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();intersection.disconnect();host.removeEventListener('pointermove',move);renderer.domElement.removeEventListener('pointerdown',down);renderer.domElement.removeEventListener('pointerup',up);renderer.domElement.removeEventListener('pointercancel',up);mixer?.stopAllAction();disposeObject(scene);textures.forEach(t=>t.dispose());reflection.getRenderTarget().dispose();composer.dispose();bloom.dispose();ktx.dispose();renderer.dispose();renderer.domElement.remove()}
+    setLocation(next){location=next;if(next==='portal')loadPortalAssets();dirty=true;wake()},
+    setWeather(next){selectedWeather=next;stormStarted=elapsed;precipitation.uniforms.snow.value=next==='snow'?1:0;dirty=true;wake()},
+    setPaused(next){paused=next;dirty=true;wake()},
+    setQuality(next){quality=next&&!preview;renderer.shadowMap.enabled=quality;renderer.shadowMap.needsUpdate=true;resize();wake()},
+    setPreview(next){preview=next;if(next)quality=false;renderer.shadowMap.enabled=quality;dragX=0;resize();wake()},
+    dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();intersection.disconnect();document.removeEventListener('visibilitychange',visibilityChange);pointerHost.removeEventListener('pointermove',move);renderer.domElement.removeEventListener('pointerdown',down);renderer.domElement.removeEventListener('pointerup',up);renderer.domElement.removeEventListener('pointercancel',up);mixer?.stopAllAction();disposeObject(scene);textures.forEach(t=>t.dispose());reflection.getRenderTarget().dispose();composer?.dispose();bloom?.dispose();ktx.dispose();renderer.dispose();renderer.domElement.remove()}
   }
 }

@@ -172,12 +172,13 @@ async function loadAchievementsByUser(
 }
 
 async function loadInventoryByUser(userId: string, page = 0, append = false) {
+  if (user.value?.id !== userId) { invRows.value = []; return; }
   invLoading.value = true;
   try {
     const from = page * INV_PAGE_SIZE;
     const to = from + INV_PAGE_SIZE - 1;
 
-    // Публичная вьюха инвентаря (раскрытая)
+    // The view enforces the owner-only inventory policy.
     const { data, error } = await supabase
       .from("inventory_public")
       .select("acquired_at, item_id, name, rarity, icon_url, user_id")
@@ -587,9 +588,9 @@ onMounted(loadProfile);
           </div>
         </div>
 
-        <!-- Inventory (public) -->
-        <div class="mini-card" style="grid-column: 1 / -1;">
-          <div class="mini-title">Inventory</div>
+        <!-- Inventory (owner only) -->
+        <div v-if="user?.id === profile.id" class="mini-card" style="grid-column: 1 / -1;">
+          <div class="mini-title">Inventory · Private</div>
 
           <div v-if="invLoading && invItems.length === 0" class="mini-body inv-body">
             <div class="inv-grid">

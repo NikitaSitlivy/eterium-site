@@ -75,7 +75,7 @@
                 </button>
                 <RouterLink class="user-item" to="/messages" @click="userMenu = false">
                   <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M21 12a7 7 0 0 1-7 7H7l-4 4V5a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7Z" transform="translate(0 3)" stroke="currentColor" stroke-width="1.5"/></svg></span>
-                  <span class="user-item__content">Messages <span v-if="unreadCount > 0" class="badge ok">{{ unreadCount }}</span></span>
+                  <span class="user-item__content">Messages</span>
                 </RouterLink>
                 <RouterLink class="user-item" to="/settings" @click="userMenu = false">
                   <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 15.5a3.5 3.5 0 1 0-3.5-3.5 3.5 3.5 0 0 0 3.5 3.5ZM19.4 15a1.6 1.6 0 0 0 .32 1.76l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.6 1.6 0 0 0 15 19.4a1.6 1.6 0 0 0-1.5 1.1 2 2 0 0 1-3 0A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.76.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.6 1.6 0 0 0 4.6 15 1.6 1.6 0 0 0 3.5 13.5a2 2 0 0 1 0-3A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.32-1.76l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.6 1.6 0 0 0 9 4.6 1.6 1.6 0 0 0 10.5 3.5a2 2 0 0 1 3 0A1.6 1.6 0 0 0 15 4.6a1.6 1.6 0 0 0 1.76-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.6 1.6 0 0 0 19.4 9c.08.5.08 1 .08 1.5s0 1-.08 1.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
@@ -99,6 +99,7 @@
         class="app-header__menu-btn"
         type="button"
         :aria-expanded="menuOpen"
+        aria-controls="mobile-navigation"
         aria-label="Toggle menu"
         @click="menuOpen = !menuOpen"
       >
@@ -109,7 +110,7 @@
     </div>
 
     <transition name="home-fade">
-      <div v-if="menuOpen" class="app-header__drawer home-shell">
+      <div v-if="menuOpen" id="mobile-navigation" class="app-header__drawer home-shell">
         <nav class="app-header__drawer-nav" aria-label="Mobile navigation">
           <RouterLink v-for="item in navItems" :key="`${item.href}-mobile`" :to="item.href" @click="menuOpen = false">
             {{ item.label }}
@@ -137,6 +138,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useAuth } from '../../composables/useAuth'
+import { supabase } from '../../lib/superbase'
 
 const navItems = [
   
@@ -147,6 +149,7 @@ const navItems = [
 ]
 
 const router = useRouter()
+watch(() => router.currentRoute.value.fullPath, () => { menuOpen.value = false; userMenu.value = false; panelOpen.value = false })
 const { isAuthed, signOut, user } = useAuth()
 const menuOpen = ref(false)
 const emit = defineEmits<{
@@ -161,8 +164,7 @@ const notifs = ref<any[]>([])
 let notifChannel: RealtimeChannel | null = null
 
 async function getSupabase() {
-  const mod = await import('../../lib/superbase')
-  return mod.supabase
+  return supabase
 }
 
 const email = computed(() => user.value?.email ?? '')
@@ -175,7 +177,7 @@ const displayLabel = computed(() => {
   return profileUsername.value || metaName || (email.value ? email.value.split('@')[0] : 'Account')
 })
 const avatarInitial = computed(() => (displayLabel.value[0] || 'U').toUpperCase())
-const unreadCount = computed(() => notifs.value.filter(n => !n.read_at).length)
+const unreadCount = ref(0)
 
 function openAuth(mode: 'signin' | 'signup') {
   menuOpen.value = false
@@ -215,18 +217,15 @@ async function loadHeaderProfile() {
 }
 
 async function loadNotifs() {
-  if (!user.value?.id) {
-    notifs.value = []
-    return
-  }
-  const supabase = await getSupabase()
-  const { data, error } = await supabase
-    .from('notifications')
-    .select('*')
-    .eq('user_id', user.value.id)
-    .order('created_at', { ascending: false })
-    .limit(20)
-  if (!error) notifs.value = data ?? []
+  const uid = user.value?.id
+  if (!uid) { notifs.value = []; unreadCount.value = 0; return }
+  const [feed, unread] = await Promise.all([
+    supabase.from('notifications').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(20),
+    supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', uid).is('read_at', null)
+  ])
+  if (user.value?.id !== uid) return
+  if (!feed.error) notifs.value = feed.data ?? []
+  if (!unread.error) unreadCount.value = unread.count ?? 0
 }
 
 async function destroyNotifChannel() {
@@ -245,10 +244,8 @@ async function bindNotifChannel() {
     .channel(`notif-feed:${uid}`)
     .on(
       'postgres_changes',
-      { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` },
-      payload => {
-        notifs.value.unshift(payload.new)
-      }
+      { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` },
+      () => { void loadNotifs() }
     )
     .subscribe()
 }
@@ -264,6 +261,7 @@ async function markAllRead() {
     .is('read_at', null)
   if (!error) {
     notifs.value = notifs.value.map(n => ({ ...n, read_at: readAt }))
+    unreadCount.value = 0
   }
 }
 

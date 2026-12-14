@@ -1,0 +1,25 @@
+Eterium Supabase access update — 2026-10-27
+Project: zcjrkltedpvxitncehez
+
+Applied on the server: 202610270600_access_hardening.sql.
+29 database assertions passed before and after commit. Synthetic fixtures were rolled back.
+23 local foundation tests, TypeScript validation and production builds passed.
+
+Public: presentation fields of profiles, achievements, item catalogue, reward tiers.
+Owner-only: inventory (including inventory_public view), notifications, rewards, upload history.
+Chat: participants only. New direct conversations use get_or_create_direct_conversation RPC and require accepted friendship.
+Server-only: payments, claim_requests, inventory grants, donation totals, notification creation.
+Clients may edit only their own profile presentation fields. Telegram and donation fields are not exposed through profile reads.
+
+Site URL: https://eterium.space
+Added exact /account and /reset redirects for https://eterium.space, http://127.0.0.1:4189, http://localhost:4189, http://localhost:5173.
+Existing redirects preserved. Email confirmation remains enabled, Google provider enabled.
+
+Local source files delivered and built in C:/Users/Nikita/Desktop/eterium site/eterium-site.
+Production website has NOT been deployed. Publish this build to make the new chat RPC client available on eterium.space. The Supabase permission changes already affect all clients of this project.
+
+Remaining manual verification: real email/Google sign-in and password recovery delivery.
+Optional notification email dispatch remains unconfigured (app.settings.edge_url / app.settings.service_role_key absent). In-app notifications now work without those settings. This is separate from Supabase Auth email delivery.
+
+Verification SQL: supabase/verify-access.sql. Uses BEGIN/ROLLBACK and creates no permanent test accounts. It refuses to run if notification email dispatch configuration has changed, to avoid sending test notifications.
+Metadata backup and test evidence are in the Codex workspace outputs directory.

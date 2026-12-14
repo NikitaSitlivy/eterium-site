@@ -1,201 +1,76 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useAuth } from '../composables/useAuth'
 import { supabase } from '../lib/superbase'
-
-const router = useRouter()
-const loading = ref(true)
-const canReset = ref(false)
-
-// форма смены пароля
-const password = ref('')
-const confirm = ref('')
-const errorMsg = ref('')
-const infoMsg = ref('')
-
-// состояние ошибки ссылки
-const linkError = ref<'otp_expired' | 'access_denied' | ''>('')
-
-// форма повторной отправки письма
-const resendEmail = ref('')
-const resendPending = ref(false)
-const resendInfo = ref('')
-const resendError = ref('')
-
-function validate(): boolean {
-  errorMsg.value = ''
-  if (!password.value || password.value.length < 8) {
-    errorMsg.value = 'Password must be at least 8 characters'
-    return false
-  }
-  if (password.value !== confirm.value) {
-    errorMsg.value = 'Passwords do not match'
-    return false
-  }
-  return true
-}
-
+const { ensureAuthInitialized, authConfigured, recoveringPassword } = useAuth()
+const loading = ref(true), canReset = ref(false), pending = ref(false), completed = ref(false)
+const password = ref(''), confirm = ref(''), email = ref('')
+const error = ref(''), notice = ref(''), linkInvalid = ref(false)
+const errorText = (e: unknown) => e && typeof e === 'object' && 'message' in e ? String(e.message) : 'Please try again.'
 async function submit() {
-  if (!validate()) return
-  errorMsg.value = ''
+  if (pending.value || !canReset.value || completed.value) return
+  error.value = ''; notice.value = ''
+  if (password.value.length < 8) { error.value = 'Use at least 8 characters.'; return }
+  if (password.value !== confirm.value) { error.value = 'Passwords do not match.'; return }
+  pending.value = true
   try {
-    const { error } = await supabase.auth.updateUser({ password: password.value })
-    if (error) throw error
-    infoMsg.value = 'Password updated. You can now sign in.'
-  } catch (e: any) {
-    errorMsg.value = e?.message ?? 'Failed to update password'
-  }
+    const { error: failure } = await supabase.auth.updateUser({ password: password.value })
+    if (failure) throw failure
+    completed.value = true; recoveringPassword.value = false
+    password.value = ''; confirm.value = ''
+  } catch (e) { error.value = errorText(e) }
+  finally { pending.value = false }
 }
-
 async function resend() {
-  resendError.value = ''
-  resendInfo.value = ''
-  if (!resendEmail.value) {
-    resendError.value = 'Enter your email'
-    return
-  }
+  if (pending.value || !authConfigured) return
+  pending.value = true; error.value = ''; notice.value = ''
   try {
-    resendPending.value = true
-    const { error } = await supabase.auth.resetPasswordForEmail(resendEmail.value, {
-      redirectTo: `${window.location.origin}/reset`
-    } as any)
-    if (error) throw error
-    resendInfo.value = 'We\'ve sent a new reset link to your email.'
-  } catch (e: any) {
-    resendError.value = e?.message ?? 'Failed to send reset email'
-  } finally {
-    resendPending.value = false
-  }
+    const { error: failure } = await supabase.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: new URL('/reset', location.origin).href })
+    if (failure) throw failure
+    notice.value = 'If an account exists for this email, you will receive a reset link.'
+  } catch (e) { error.value = errorText(e) }
+  finally { pending.value = false }
 }
-
 onMounted(async () => {
+  // The SDK already consumes recovery tokens and PKCE codes. Do not exchange them twice.
+  const url = new URL(location.href), hash = new URLSearchParams(url.hash.slice(1))
+  linkInvalid.value = !!(url.searchParams.get('error') || hash.get('error'))
   try {
-    const url = new URL(window.location.href)
-    const code = url.searchParams.get('code')
-    if (code) {
-      try { await supabase.auth.exchangeCodeForSession(code) } catch {}
-      router.replace({ path: '/reset' })
+    await ensureAuthInitialized()
+    if (!linkInvalid.value) {
+      const { data, error: failure } = await supabase.auth.getUser()
+      if (failure && failure.name !== 'AuthSessionMissingError') throw failure
+      canReset.value = !!data.user
     }
-
-    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-    const access_token = hashParams.get('access_token')
-    const refresh_token = hashParams.get('refresh_token')
-    const isRecovery = hashParams.get('type') === 'recovery'
-    const err = hashParams.get('error')
-    const errCode = hashParams.get('error_code')
-
-    if (err && errCode) {
-      // Например: error=access_denied&error_code=otp_expired
-      if (errCode === 'otp_expired') linkError.value = 'otp_expired'
-      else linkError.value = 'access_denied'
-      // Почистим URL, чтобы не мешал обновлению страницы
-      router.replace({ path: '/reset' })
-    }
-
-    if (access_token && refresh_token && isRecovery) {
-      try {
-        await supabase.auth.setSession({ access_token, refresh_token })
-        router.replace({ path: '/reset' })
-      } catch {}
-    }
-  } catch {}
-
-  try {
-    const { data } = await supabase.auth.getUser()
-    canReset.value = !!data.user
-  } finally {
+  } catch (e) { error.value = errorText(e) }
+  finally {
     loading.value = false
+    if (url.search || url.hash) history.replaceState(history.state, '', '/reset')
   }
 })
 </script>
-
 <template>
-  <main class="eter-page">
-    <div class="eter-frame">
-      <section class="eter-section eter-hero">
-        <div class="eter-hero-panel">
-          <div class="eter-hero-content">
-            <div>
-              <div class="eter-eyebrow">Account</div>
-              <h1 class="eter-title">Reset password</h1>
-              <p class="eter-subtitle">Create a new password or request a fresh reset link.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-    <section class="eter-section eter-content">
-    <div class="eter-panel reset-panel">
-    <p v-if="loading" class="opacity-70">Loading…</p>
-
-    <div v-else>
-      <!-- Блок ошибки просроченной/недействительной ссылки -->
-      <div v-if="linkError" class="space-y-4">
-        <p class="opacity-80">
-          This reset link is invalid or has expired.
-        </p>
-        <div class="space-y-2">
-          <label class="block text-sm">Enter your email to get a new link</label>
-          <input
-            v-model.trim="resendEmail"
-            type="email"
-            class="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 outline-none"
-            placeholder="you@example.com"
-          />
-          <div class="flex items-center gap-2">
-            <button class="cta" @click="resend" :disabled="resendPending">Send new link</button>
-            <span v-if="resendPending" class="text-sm opacity-70">Sending…</span>
-          </div>
-          <p v-if="resendError" class="text-red-400 text-sm">{{ resendError }}</p>
-          <p v-if="resendInfo" class="text-green-400 text-sm">{{ resendInfo }}</p>
-        </div>
-      </div>
-
-      <!-- Инструкция по открытию, если ещё не авторизованы ссылкой -->
-      <div v-else-if="!canReset" class="space-y-3">
-        <p class="opacity-80">
-          Open this page from the password reset link sent to your email.
-        </p>
-        <p class="opacity-60 text-sm">
-          If you haven’t requested a reset yet, use “Forgot password?” on the sign-in form.
-        </p>
-      </div>
-
-      <!-- Форма смены пароля -->
-      <form v-else class="space-y-4" @submit.prevent="submit">
-        <div>
-          <label class="block text-sm mb-1">New password</label>
-          <input
-            v-model.trim="password"
-            type="password"
-            class="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 outline-none"
-            placeholder="Enter new password"
-          />
-        </div>
-        <div>
-          <label class="block text-sm mb-1">Confirm password</label>
-          <input
-            v-model.trim="confirm"
-            type="password"
-            class="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 outline-none"
-            placeholder="Repeat new password"
-          />
-        </div>
-        <button type="submit" class="cta">Update password</button>
-        <p v-if="errorMsg" class="text-red-400 text-sm">{{ errorMsg }}</p>
-        <p v-if="infoMsg" class="text-green-400 text-sm">{{ infoMsg }}</p>
+  <main id="main-content" class="eter-page"><div class="eter-frame"><section class="eter-section">
+    <div class="eter-panel reset-panel auth-form">
+      <RouterLink class="reset-back" to="/login">← Back to sign in</RouterLink>
+      <p class="auth-eyebrow">ETERIUM ACCOUNT</p><h1>Reset password.</h1>
+      <p v-if="loading" role="status">Checking your link…</p>
+      <div v-else-if="completed" role="status"><p>Your password has been updated. You are signed in.</p><RouterLink class="auth-submit reset-account cta" to="/account">Continue to your account →</RouterLink></div>
+      <form v-else-if="canReset && !linkInvalid" @submit.prevent="submit">
+        <p class="auth-intro">Choose a new password for your account.</p>
+        <fieldset :disabled="pending"><label>New password<input v-model="password" type="password" autocomplete="new-password" required minlength="8" /></label><label>Confirm password<input v-model="confirm" type="password" autocomplete="new-password" required minlength="8" /></label><button class="auth-submit cta" type="submit">{{ pending ? 'Updating…' : 'Update password →' }}</button></fieldset>
       </form>
+      <form v-else @submit.prevent="resend">
+        <p class="auth-intro">{{ linkInvalid ? 'This reset link is invalid or has expired. Request a new one below.' : 'Request a reset link, then open it from your email.' }}</p>
+        <fieldset :disabled="pending || !authConfigured"><label>Email<input v-model.trim="email" type="email" autocomplete="email" required placeholder="you@example.com" /></label><button class="auth-submit cta" type="submit">{{ pending ? 'Sending…' : 'Send reset link →' }}</button></fieldset>
+      </form>
+      <p v-if="error" class="auth-error" role="alert">{{ error }}</p><p v-if="notice" class="auth-notice" role="status">{{ notice }}</p>
     </div>
-    </div>
-    </section>
-    </div>
-  </main>
+  </section></div></main>
 </template>
-
 <style scoped>
-.reset-panel {
-  width: min(520px, 100%);
-  margin: 0 auto;
-  padding: 28px;
-}
+.reset-panel { width:min(520px,100%); margin:30px auto; padding:28px; }
+h1 { font-size:clamp(30px,5vw,44px); line-height:1.08; margin:12px 0 22px; }
+.reset-back { display:inline-block; margin-bottom:24px; font-size:14px; text-decoration:underline; }
+.reset-account { display:block; margin-top:24px; text-align:center; }
 </style>

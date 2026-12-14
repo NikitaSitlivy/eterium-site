@@ -17,10 +17,10 @@
       <section class="eter-section eter-content">
         <div v-if="!isAuthed && !loading" class="eter-panel p-6 text-center">
           <p class="mb-4">Sign in to view your inventory.</p>
-          <button class="cta" @click="$emit('signin')">Sign in</button>
+          <RouterLink class="cta" to="/login">Sign in</RouterLink>
         </div>
 
-        <div v-else-if="items.length === 0 && !loading" class="eter-panel p-6 text-center">
+        <div v-else-if="items.length === 0 && !loading && !error" class="eter-panel p-6 text-center">
           <p class="mb-2">You don't have any items yet.</p>
           <p class="text-white/60">Earn items in-game or get them from events.</p>
         </div>
@@ -37,6 +37,8 @@
             <div class="text-xs text-white/60">Acquired: {{ formatDate(it.acquired_at) }}</div>
           </div>
         </div>
+        <p v-if="error" role="alert" class="auth-error">{{ error }}</p>
+        <button v-if="isAuthed && hasMore" class="cta mt-6" :disabled="loading" @click="loadMore">{{ loading ? 'Loading…' : error ? 'Try again' : 'Load more' }}</button>
       </section>
     </div>
   </main>
@@ -45,6 +47,7 @@
 <script setup lang="ts">
 import { onMounted, ref, computed } from 'vue'
 import { supabase } from '../lib/superbase'
+import { useAuth } from '../composables/useAuth'
 
 type ItemRow = {
   items: {
@@ -63,7 +66,11 @@ type ItemRow = {
   acquired_at: string
 }
 
-const loading = ref(true)
+const loading = ref(false)
+const error = ref('')
+const hasMore = ref(true)
+const pageSize = 48
+const { user } = useAuth()
 const userId = ref<string | null>(null)
 const rows = ref<ItemRow[]>([])
 
@@ -106,24 +113,21 @@ function formatDate(iso: string) {
   return `${dd}.${m}.${y} ${hh}:${mm}`
 }
 
-onMounted(async () => {
-  const { data: auth } = await supabase.auth.getUser()
-  userId.value = auth.user ? auth.user.id : null
-  if (!userId.value) {
-    loading.value = false
-    return
-  }
-
-  const { data, error } = await supabase
-    .from('inventory')
-    .select('acquired_at, items(id, name, rarity, icon_url, meta)')
-    .order('acquired_at', { ascending: false })
-
-  if (!error && data) {
-    rows.value = data as unknown as ItemRow[]
-  }
-  loading.value = false
-})
+async function loadMore() {
+  if (loading.value || !userId.value || !hasMore.value) return
+  loading.value = true; error.value = ''
+  try {
+    const { data, error: failure } = await supabase.from('inventory')
+      .select('acquired_at, items(id, name, rarity, icon_url, meta)')
+      .eq('user_id', userId.value).order('acquired_at', { ascending: false }).order('item_id')
+      .range(rows.value.length, rows.value.length + pageSize - 1)
+    if (failure) throw failure
+    rows.value.push(...(data ?? []) as unknown as ItemRow[])
+    hasMore.value = (data?.length ?? 0) === pageSize
+  } catch (failure) { error.value = 'Unable to load inventory. Please try again.' }
+  finally { loading.value = false }
+}
+onMounted(async () => { userId.value = user.value?.id ?? null; await loadMore() })
 </script>
 
 <style scoped>

@@ -420,7 +420,7 @@ async function handleFile(file: File) {
   msg.value = null;
   err.value = null;
   try {
-    await deleteAvatarFromStorage(profile.avatar_url);
+    const previousAvatar = profile.avatar_url;
 
     const ext = file.name.split(".").pop() || "jpg";
     const path = `${currentId}/${Date.now()}.${ext}`;
@@ -443,6 +443,7 @@ async function handleFile(file: File) {
     if (upErr2) throw upErr2;
 
     profile.avatar_url = form.avatar_url;
+    await deleteAvatarFromStorage(previousAvatar);
     msg.value = "Avatar updated";
 
     window.dispatchEvent(
@@ -527,10 +528,7 @@ onMounted(async () => {
     const { data } = await supabase.auth.getUser();
     const uid = data.user?.id;
     if (!uid) return;
-    await loadProfile(uid);
-    await loadAchievementsByUser(uid);
-    await loadInventoryByUser(uid);
-    await loadFriends(uid);
+    await Promise.all([loadProfile(uid), loadAchievementsByUser(uid), loadInventoryByUser(uid), loadFriends(uid)]);
   } finally {
     pageLoading.value = false;
   }

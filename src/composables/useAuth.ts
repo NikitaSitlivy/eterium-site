@@ -1,65 +1,87 @@
 import { ref, computed } from 'vue'
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
+import type { User, Session } from '@supabase/supabase-js'
+import { authConfigured, authConfigurationMessage, supabase } from '../lib/superbase'
 
-const currentUser = ref<any>(null)
+const currentUser = ref<User | null>(null)
 const loading = ref(true)
-let authInitialized = false
-let authInitPromise: Promise<void> | null = null
+const authError = ref<string | null>(null)
+const recoveringPassword = ref(false)
+let initialized = false
+let initializing: Promise<void> | null = null
+let subscription: { unsubscribe(): void } | undefined
 
-async function getSupabase() {
-  const mod = await import('../lib/superbase')
-  return mod.supabase
+let sessionRevision = 0
+function subscribeToAuth() {
+  if (subscription || !authConfigured) return
+  subscription = supabase.auth.onAuthStateChange((event, session) => {
+    sessionRevision++
+    applySession(session)
+    if (event === 'PASSWORD_RECOVERY') recoveringPassword.value = true
+    if (event === 'SIGNED_OUT') recoveringPassword.value = false
+  }).data.subscription
 }
 
-async function loadSession() {
-  loading.value = true
-  const supabase = await getSupabase()
-  const { data } = await supabase.auth.getSession()
-  currentUser.value = data.session?.user ?? null
-  loading.value = false
-}
-
-function applySession(_event: AuthChangeEvent, session: Session | null) {
+function applySession(session: Session | null) {
   currentUser.value = session?.user ?? null
-  loading.value = false
 }
 
-async function ensureAuthInitialized() {
-  if (authInitialized) return
-  if (authInitPromise) return authInitPromise
-
-  authInitPromise = (async () => {
-    await loadSession()
-    const supabase = await getSupabase()
-    supabase.auth.onAuthStateChange(applySession)
-    authInitialized = true
+export async function ensureAuthInitialized() {
+  if (initialized) return
+  if (initializing) return initializing
+  initializing = (async () => {
+    loading.value = true
+    authError.value = null
+    try {
+      if (!authConfigured) throw new Error(authConfigurationMessage)
+      subscribeToAuth()
+      const version = sessionRevision
+      const { data, error } = await supabase.auth.getSession()
+      if (error) throw error
+      if (version === sessionRevision) applySession(data.session)
+      initialized = true
+    } catch (error) {
+      authError.value = error instanceof Error ? error.message : 'Unable to restore your session.'
+      throw error
+    } finally {
+      loading.value = false
+    }
   })()
-
-  await authInitPromise
+  try { await initializing } finally { initializing = null }
 }
+
+// Subscribe while the client is initializing, before recovery/OAuth events can be missed.
+subscribeToAuth()
 
 export function useAuth() {
-  const isAuthed = computed(() => !!currentUser.value?.id)
-
-  const signUp = async (email: string, password: string) => {
-    const supabase = await getSupabase()
-    const { error } = await supabase.auth.signUp({ email, password })
+  const isAuthed = computed(() => !!currentUser.value)
+  async function signIn(email: string, password: string) {
+    await ensureAuthInitialized()
+    const version = sessionRevision
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) throw error
-    await loadSession()
+    if (version === sessionRevision) applySession(data.session)
   }
-
-  const signIn = async (email: string, password: string) => {
-    const supabase = await getSupabase()
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+  async function signUp(email: string, password: string, username: string) {
+    await ensureAuthInitialized()
+    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) throw new Error('Username: 3–20 letters, digits or _.')
+    const { data: existing, error: lookupError } = await supabase.from('profiles')
+      .select('id').ilike('username', username.replace(/([\\%_])/g, '\\$1')).maybeSingle()
+    if (lookupError) throw lookupError
+    if (existing) throw new Error('This username is already taken.')
+    const version = sessionRevision
+    const { data, error } = await supabase.auth.signUp({
+      email, password,
+      options: { data: { desired_username: username }, emailRedirectTo: new URL('/account', location.origin).href }
+    })
     if (error) throw error
-    await loadSession()
+    if (version === sessionRevision) applySession(data.session)
+    return !!data.session && currentUser.value?.id === data.session.user.id
   }
-
-  const signOut = async () => {
-    const supabase = await getSupabase()
-    await supabase.auth.signOut()
+  async function signOut() {
+    const { error } = await supabase.auth.signOut()
+    if (error) throw error
     currentUser.value = null
   }
-
-  return { user: currentUser, isAuthed, loading, signIn, signUp, signOut, ensureAuthInitialized }
+  return { user: currentUser, isAuthed, loading, authError, recoveringPassword, authConfigured, signIn, signUp, signOut, ensureAuthInitialized }
 }
+if (import.meta.hot) import.meta.hot.dispose(() => subscription?.unsubscribe())

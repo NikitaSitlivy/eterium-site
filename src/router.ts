@@ -1,6 +1,7 @@
 
 import { createRouter, createWebHistory } from 'vue-router'
 import Home from './pages/Home.vue'
+import { ensureAuthInitialized, useAuth } from './composables/useAuth'
 const Agassu = () => import('./pages/Agassu.vue')
 
 const Support = () => import('./pages/Support.vue')
@@ -32,8 +33,8 @@ export const router = createRouter({
     { path: '/profile', redirect: '/account' },   
      { path: '/messages', component: Messages, meta: { auth: true } },   
     { path: '/u/:username', component: PublicProfile },     
-      { path: '/inventory', name: 'inventory', component: InventoryPage },             
-    { path: '/debug/supabase', component: DebugSupabase },
+      { path: '/inventory', name: 'inventory', component: InventoryPage, meta: { auth: true } },             
+    ...(import.meta.env.DEV ? [{ path: '/debug/supabase', component: DebugSupabase, meta: { auth: true } }] : []),
     { path: '/notifications', component: Notifications, meta: { auth: true } },
     { path: '/settings', component: Settings, meta: { auth: true } },
     { path: '/users', component: Usersage, meta: { auth: true }  },
@@ -46,24 +47,19 @@ export const router = createRouter({
   }
 })
 
-router.beforeEach(async (to) => {
-
+router.beforeEach(async to => {
   if (!to.meta?.auth) return true
-
-
-  const { supabase } = await import('./lib/superbase')
-  const { data: sessionData } = await supabase.auth.getSession()
-  if (!sessionData.session) {
+  try { await ensureAuthInitialized() } catch {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
-
+  if (!useAuth().user.value) return { path: '/login', query: { redirect: to.fullPath } }
   return true
 })
 
 router.afterEach((to) => {
   const metadata: Record<string, [string, string]> = {
     '/': ['AGASSU — The stillness is misleading | Eterium', 'Интерактивный 3D-мир AGASSU: энергетический портал, THE BASIN, станция и погодный зал. Браузерный хоррор in development.'],
-    '/games/agassu': ['AGASSU — Explore the world | Eterium', 'Explore the world of AGASSU and discover development build 0.2.'],
+    '/games/agassu': ['AGASSU — Explore the world | Eterium', 'Explore the world of AGASSU and learn about the current development prototype.'],
     '/support': ['Support AGASSU | Eterium', 'Follow the development of AGASSU and share the game with friends.']
   }
   const [title, description] = metadata[to.path] ?? ['Eterium — Account & community', 'Your Eterium account and community.']

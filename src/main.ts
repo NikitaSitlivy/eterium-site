@@ -5,6 +5,7 @@ import './assets/styles/rift.css'
 import './assets/styles/game-showcase.css'
 import './assets/styles/reference.css'
 import './assets/styles/hero-title.css'
+import './assets/styles/accessibility.css'
 import { router } from './router'
 
 // включаем "режим анимаций" только если JS реально загрузился

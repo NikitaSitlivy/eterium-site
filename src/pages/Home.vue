@@ -24,7 +24,8 @@
 <article><img src="/media/game/exterior.webp" alt="AGASSU's experimental exterior world" width="1280" height="800" loading="lazy" /><h3>Development</h3><h4>A world in progress.</h4><p>Built by Eterium.<br />AGASSU continues to evolve.</p></article>
 </div>
 </section>
-<section class="threshold"><img src="/media/game/basin.webp" alt="" width="1280" height="720" loading="lazy" /><h2>Cross the<br />threshold.</h2><button @click="showcase?.enter('portal')">Enter AGASSU <span>⟶</span></button><p>Familiar<br />places.<br />A different<br />reality.</p></section>
+<GameLaunchCard />
+<section class="threshold"><img src="/media/game/basin.webp" alt="" width="1280" height="720" loading="lazy" /><h2>Cross the<br />threshold.</h2><button @click="showcase?.enter('portal')">Explore the portal <span>⟶</span></button><p>Familiar<br />places.<br />A different<br />reality.</p></section>
 <AppFooter />
 </main>
 </template>
@@ -34,6 +35,7 @@ import { useEditorialMotion } from '../composables/useEditorialMotion'
 import GameShowcase from '../components/site/GameShowcase.vue'
 import GameLocations from '../components/site/GameLocations.vue'
 import AppFooter from '../components/site/AppFooter.vue'
+import GameLaunchCard from '../components/site/GameLaunchCard.vue'
 const showcase=ref<InstanceType<typeof GameShowcase>|null>(null)
 const page=ref<HTMLElement|null>(null)
 useEditorialMotion(page)

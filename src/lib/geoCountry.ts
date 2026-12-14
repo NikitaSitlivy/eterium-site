@@ -34,7 +34,7 @@ async function getIpCountryFromFunction() {
   if (!supabaseUrl) return null
 
   try {
-    const response = await fetch(`${supabaseUrl}/functions/v1/geo-country`)
+    const response = await fetch(`${supabaseUrl}/functions/v1/geo-country`, { signal: AbortSignal.timeout(2500) })
 
     if (!response.ok) return null
 
@@ -48,7 +48,7 @@ async function getIpCountryFromFunction() {
 async function getIpCountryFromBrowser() {
   for (const provider of browserGeoProviders) {
     try {
-      const response = await fetch(provider.url)
+      const response = await fetch(provider.url, { signal: AbortSignal.timeout(2500) })
       if (!response.ok) continue
 
       const country = provider.parseCountry(await response.json())

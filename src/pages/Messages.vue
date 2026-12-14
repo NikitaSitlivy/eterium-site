@@ -4,6 +4,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { supabase } from '../lib/superbase'
 import { useAuth } from '../composables/useAuth'
+import { useMessageThread } from '../composables/useMessageThread'
 
 type Conversation = {
   id: string | null
@@ -15,13 +16,6 @@ type Conversation = {
   source: 'conversation' | 'friend'
 }
 
-type MessageRow = {
-  id: string
-  conversation_id: string
-  sender_id: string | null
-  body: string | null
-  created_at: string
-}
 
 const route = useRoute()
 const { user } = useAuth()
@@ -29,80 +23,58 @@ const myId = computed(() => user.value?.id ?? null)
 
 const loading = ref(true)
 const conversations = ref<Conversation[]>([])
-const currentConvId = ref<string | null>(null)
-const messages = ref<MessageRow[]>([])
-const sending = ref(false)
-const text = ref('')
 const err = ref<string | null>(null)
-const subs: Array<ReturnType<typeof supabase.channel>> = []
 const pendingDirect = ref(false)
-
+const mobileThreadOpen = ref(false)
 const messageViewport = ref<HTMLElement | null>(null)
-const loadingOlder = ref(false)
-const hasMoreOlder = ref(true)
-const oldestLoadedAt = ref<string | null>(null)
-
-const viewportScrollTop = ref(0)
-const viewportHeight = ref(0)
-
-const PAGE_SIZE = 50
-const ESTIMATED_ROW_HEIGHT = 76
-const OVERSCAN = 8
-
-const virtualStart = computed(() =>
-  Math.max(0, Math.floor(viewportScrollTop.value / ESTIMATED_ROW_HEIGHT) - OVERSCAN)
-)
-const virtualEnd = computed(() =>
-  Math.min(
-    messages.value.length,
-    Math.ceil((viewportScrollTop.value + viewportHeight.value) / ESTIMATED_ROW_HEIGHT) + OVERSCAN
-  )
-)
-const visibleMessages = computed(() => messages.value.slice(virtualStart.value, virtualEnd.value))
-const topSpacerHeight = computed(() => virtualStart.value * ESTIMATED_ROW_HEIGHT)
-const bottomSpacerHeight = computed(() =>
-  Math.max(0, (messages.value.length - virtualEnd.value) * ESTIMATED_ROW_HEIGHT)
-)
-
-function appendMessageUnique(next: MessageRow) {
-  if (messages.value.some(m => m.id === next.id)) return
-  messages.value = [...messages.value, next]
-}
-
-function syncViewportMetrics() {
-  const el = messageViewport.value
-  if (!el) return
-  viewportHeight.value = el.clientHeight
-  viewportScrollTop.value = el.scrollTop
-}
-
+const thread = useMessageThread(supabase, () => myId.value, decryptText, updateConversationPreview, () => {
+  if (isNearBottom()) void scrollToBottom()
+})
+const { currentConvId, messages, text, sending, loadingMessages, loadingOlder, hasMoreOlder, messageError, connectionStatus } = thread
 function isNearBottom() {
   const el = messageViewport.value
-  if (!el) return true
-  return el.scrollHeight - (el.scrollTop + el.clientHeight) < 96
+  return !el || el.scrollHeight - (el.scrollTop + el.clientHeight) < 96
 }
-
 async function scrollToBottom() {
   await nextTick()
   const el = messageViewport.value
-  if (!el) return
-  el.scrollTop = el.scrollHeight
-  viewportScrollTop.value = el.scrollTop
+  if (el) el.scrollTop = el.scrollHeight
+}
+async function selectThread(id: string) {
+  mobileThreadOpen.value = true
+  await thread.selectConversation(id)
+  if (currentConvId.value === id) await scrollToBottom()
+}
+async function loadOlderMessages() {
+  const el = messageViewport.value, id = currentConvId.value
+  const height = el?.scrollHeight ?? 0, top = el?.scrollTop ?? 0
+  if (await thread.loadOlderMessages()) {
+    await nextTick()
+    if (el && currentConvId.value === id) el.scrollTop = top + el.scrollHeight - height
+  }
+}
+async function sendMessage() {
+  const id = currentConvId.value
+  if (await thread.sendMessage() && currentConvId.value === id) await scrollToBottom()
+}
+async function openConversation(conversation: Conversation) {
+  if (pendingDirect.value) return
+  pendingDirect.value = true; err.value = null
+  try {
+    const id = conversation.id || await startDirectWith(conversation.other_user_id)
+    if (id) await selectThread(id)
+  } catch (error) {
+    err.value = error && typeof error === 'object' && 'message' in error ? String(error.message) : 'Unable to open this conversation. Please retry.'
+  } finally { pendingDirect.value = false }
 }
 
 const LS_PREFIX = 'eterium_conv_key_'
 
 async function ensureConvKey(convId: string): Promise<CryptoKey> {
-  const lsKey = localStorage.getItem(LS_PREFIX + convId)
-  if (lsKey) {
-    const raw = Uint8Array.from(atob(lsKey), c => c.charCodeAt(0))
-    return await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
-  }
-  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt'])
-  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', key))
-  const b64 = btoa(String.fromCharCode(...raw))
-  localStorage.setItem(LS_PREFIX + convId, b64)
-  return key
+  const stored = localStorage.getItem(LS_PREFIX + convId)
+  if (!stored) throw new Error('The legacy message key is not available on this device.')
+  const raw = Uint8Array.from(atob(stored), c => c.charCodeAt(0))
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['decrypt'])
 }
 
 function b64ToBuf(b64: string): ArrayBuffer {
@@ -124,7 +96,7 @@ async function decryptText(convId: string, row: { body: string | null }): Promis
     const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher)
     return new TextDecoder().decode(plainBuf)
   } catch {
-    return '[encrypted]'
+    return '[Legacy message unavailable on this device]'
   }
 }
 
@@ -249,7 +221,7 @@ async function loadFriendsOnly(): Promise<Conversation[]> {
   })
 }
 
-async function loadAllLeft() {
+async function loadAllLeft(autoSelect = true) {
   if (!myId.value) return
   loading.value = true
   err.value = null
@@ -259,8 +231,8 @@ async function loadAllLeft() {
     const onlyNewFriends = friendList.filter(f => !convUserIds.has(f.other_user_id))
     conversations.value = [...convList, ...onlyNewFriends]
 
-    if (!currentConvId.value && convList[0]) {
-      currentConvId.value = convList[0].id
+    if (autoSelect && !route.query.to && !currentConvId.value && convList[0]?.id && matchMedia('(min-width: 768px)').matches) {
+      await selectThread(convList[0].id)
     }
   } catch (e: any) {
     err.value = e?.message ?? 'Failed to load messages'
@@ -269,223 +241,49 @@ async function loadAllLeft() {
   }
 }
 
-async function loadMessages(convId: string) {
-  if (!convId) return
-  hasMoreOlder.value = true
-  oldestLoadedAt.value = null
-
-  const { data, error } = await supabase
-    .from('messages')
-    .select('*')
-    .eq('conversation_id', convId)
-    .order('created_at', { ascending: false })
-    .limit(PAGE_SIZE)
-
-  if (error) {
-    err.value = error.message
-    messages.value = []
-    return
-  }
-
-  const out: MessageRow[] = []
-  const ordered = [...(data ?? [])].reverse()
-  for (const m of ordered) {
-    const txt = await decryptText(convId, m)
-    out.push({ ...m, body: txt })
-  }
-  messages.value = out
-  oldestLoadedAt.value = out[0]?.created_at ?? null
-  hasMoreOlder.value = (data?.length ?? 0) === PAGE_SIZE
-  await scrollToBottom()
-}
-
-async function loadOlderMessages() {
-  if (!currentConvId.value || !oldestLoadedAt.value || loadingOlder.value || !hasMoreOlder.value) return
-  loadingOlder.value = true
-
-  const convId = currentConvId.value
-  const el = messageViewport.value
-  const prevHeight = el?.scrollHeight ?? 0
-
-  try {
-    const { data, error } = await supabase
-      .from('messages')
-      .select('*')
-      .eq('conversation_id', convId)
-      .lt('created_at', oldestLoadedAt.value)
-      .order('created_at', { ascending: false })
-      .limit(PAGE_SIZE)
-
-    if (error) throw error
-
-    const chunk: MessageRow[] = []
-    const ordered = [...(data ?? [])].reverse()
-    for (const m of ordered) {
-      const txt = await decryptText(convId, m)
-      chunk.push({ ...m, body: txt })
-    }
-
-    if (chunk.length === 0) {
-      hasMoreOlder.value = false
-      return
-    }
-
-    messages.value = [...chunk, ...messages.value]
-    oldestLoadedAt.value = messages.value[0]?.created_at ?? oldestLoadedAt.value
-    hasMoreOlder.value = (data?.length ?? 0) === PAGE_SIZE
-
-    await nextTick()
-    if (el) {
-      const newHeight = el.scrollHeight
-      el.scrollTop += newHeight - prevHeight
-      viewportScrollTop.value = el.scrollTop
-    }
-  } catch (e: any) {
-    err.value = e?.message ?? 'Failed to load older messages'
-  } finally {
-    loadingOlder.value = false
-  }
-}
-
-function subscribeToConversation(convId: string) {
-  while (subs.length) {
-    subs.pop()?.unsubscribe()
-  }
-
-  const ch = supabase
-    .channel(`conv-${convId}`)
-    .on(
-      'postgres_changes',
-      {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'messages',
-        filter: `conversation_id=eq.${convId}`
-      },
-      async payload => {
-        const shouldStick = isNearBottom()
-        const newMsg = payload.new as MessageRow
-        const decryptedText = await decryptText(convId, newMsg)
-        appendMessageUnique({ ...newMsg, body: decryptedText })
-        if (shouldStick) await scrollToBottom()
-        await loadAllLeft()
-      }
-    )
-    .subscribe()
-
-  subs.push(ch)
-}
-
-watch(currentConvId, async (val) => {
-  if (!val) return
-  await loadMessages(val)
-  subscribeToConversation(val)
-})
-
-async function sendMessage() {
-  if (!text.value.trim() || !myId.value || !currentConvId.value) return
-  sending.value = true
-  const convId = currentConvId.value
-  const plain = text.value.trim()
-
-  try {
-    const { data, error } = await supabase
-      .from('messages')
-      .insert({
-        conversation_id: convId,
-        sender_id: myId.value,
-        body: plain
-      })
-      .select()
-      .single()
-
-    if (!error && data) {
-      text.value = ''
-      const decrypted = await decryptText(convId, data)
-      appendMessageUnique({ ...data, body: decrypted })
-      await scrollToBottom()
-      await loadAllLeft()
-    }
-  } finally {
-    sending.value = false
-  }
+function updateConversationPreview(convId: string, body: string | null, createdAt: string) {
+  const conversation = conversations.value.find(c => c.id === convId)
+  if (!conversation) return
+  if (conversation.last_time && conversation.last_time > createdAt) return
+  conversation.last_message = body
+  conversation.last_time = createdAt
+  conversations.value = [...conversations.value].sort((a,b) => (b.last_time || '').localeCompare(a.last_time || ''))
 }
 
 async function startDirectWith(targetUserId: string): Promise<string | null> {
-  if (!myId.value || !targetUserId || targetUserId === myId.value) return null
-
-  const { data: myConvs } = await supabase
-    .from('conversation_members')
-    .select('conversation_id')
-    .eq('user_id', myId.value)
-  const convIds = (myConvs ?? []).map(c => c.conversation_id)
-
-  if (convIds.length > 0) {
-    const { data: otherConvs } = await supabase
-      .from('conversation_members')
-      .select('conversation_id, user_id')
-      .in('conversation_id', convIds)
-      .eq('user_id', targetUserId)
-    if (otherConvs && otherConvs.length > 0) {
-      return otherConvs[0].conversation_id
-    }
-  }
-
-  const { data: conv, error: cErr } = await supabase
-    .from('conversations')
-    .insert({ type: 'direct' })
-    .select()
-    .single()
-  if (cErr || !conv) return null
-
-  await supabase.from('conversation_members').insert([
-    { conversation_id: conv.id, user_id: myId.value },
-    { conversation_id: conv.id, user_id: targetUserId }
-  ])
-
-  await loadAllLeft()
-  return conv.id as string
-}
-
-async function onMessagesScroll() {
-  syncViewportMetrics()
-  if (viewportScrollTop.value < 72 && hasMoreOlder.value && !loadingOlder.value) {
-    await loadOlderMessages()
-  }
+  const ownerId = myId.value
+  if (!ownerId || !targetUserId || targetUserId === ownerId) return null
+  const { data, error } = await supabase.rpc('get_or_create_direct_conversation', { other_user_id: targetUserId })
+  if (error) throw error
+  if (myId.value !== ownerId) return null
+  if (typeof data !== 'string' || !data) throw new Error('The conversation could not be created.')
+  await loadAllLeft(false)
+  return data
 }
 
 onMounted(async () => {
   await loadAllLeft()
-  await nextTick()
-  syncViewportMetrics()
-
-  const to = route.query.to as string | undefined
-  if (to && myId.value) {
-    pendingDirect.value = true
-    const convId = await startDirectWith(to)
-    if (convId) currentConvId.value = convId
-    pendingDirect.value = false
-  }
+  const to = typeof route.query.to === 'string' ? route.query.to : null
+  if (to && myId.value) await openConversation({ id: null, other_user_id: to, other_username: null, other_avatar_url: null, source: 'friend' })
 })
-
-onBeforeUnmount(() => {
-  while (subs.length) {
-    subs.pop()?.unsubscribe()
-  }
+watch(() => route.query.to, async to => {
+  if (typeof to === 'string' && myId.value) await openConversation({ id: null, other_user_id: to, other_username: null, other_avatar_url: null, source: 'friend' })
 })
+onBeforeUnmount(thread.dispose)
 </script>
 
 <template>
   <main class="eter-page messages-page">
     <div class="eter-frame">
     <section class="eter-section messages-shell">
-    <div class="flex gap-4 h-[calc(100vh-150px)]">
-      <aside class="w-72 shrink-0 eter-panel p-3 flex flex-col">
+    <div class="messages-layout" :class="{ 'is-thread-open': mobileThreadOpen }">
+      <aside class="conversation-sidebar eter-panel p-3 flex flex-col">
         <div class="flex items-center justify-between mb-3">
           <h1 class="text-lg font-semibold">Messages</h1>
           <span class="text-xs text-white/40">{{ conversations.length }} chat{{ conversations.length===1?'':'s' }}</span>
         </div>
 
+        <p v-if="err" class="chat-error" role="alert">{{ err }} <button @click="loadAllLeft()">Retry</button></p>
         <div v-if="loading" class="text-sm text-white/40">Loading...</div>
         <div v-else-if="conversations.length === 0" class="text-sm text-white/40">
           No conversations yet.
@@ -496,10 +294,8 @@ onBeforeUnmount(() => {
             :key="c.source + '-' + c.other_user_id + '-' + (c.id || 'new')"
             class="conv-item"
             :class="{ active: c.id && c.id === currentConvId }"
-            @click="c.id ? currentConvId = c.id : (async () => {
-              const newId = await startDirectWith(c.other_user_id)
-              if (newId) currentConvId = newId
-            })()"
+            :disabled="pendingDirect"
+            @click="openConversation(c)"
           >
             <div class="flex items-center gap-2">
               <img
@@ -527,8 +323,9 @@ onBeforeUnmount(() => {
         </div>
       </aside>
 
-      <section class="flex-1 eter-panel flex flex-col min-w-0">
+      <section class="conversation-panel eter-panel flex flex-col min-w-0" aria-label="Conversation">
         <header class="px-4 py-3 border-b border-white/5 flex items-center gap-3">
+          <button class="chat-back" @click="mobileThreadOpen = false">← Chats</button>
           <div class="flex-1">
             <div class="text-sm font-semibold">
               {{ conversations.find(c => c.id === currentConvId)?.other_username || 'Select chat' }}
@@ -542,16 +339,19 @@ onBeforeUnmount(() => {
 
         <div
           ref="messageViewport"
-          class="flex-1 overflow-y-auto px-4 py-4"
-          @scroll="onMessagesScroll"
+          class="message-viewport flex-1 overflow-y-auto px-4 py-4"
+          tabindex="0" aria-label="Message history"
         >
-          <div v-if="err" class="text-red-400 text-sm">{{ err }}</div>
+          <p v-if="messageError" class="chat-error" role="alert">{{ messageError }} <button @click="thread.refresh()">Refresh</button></p>
+          <p v-if="connectionStatus" class="chat-status" role="status">{{ connectionStatus }} <button @click="thread.refresh()">Refresh</button></p>
+          <p v-if="loadingMessages && !messages.length" class="chat-status" role="status">Loading conversation…</p>
+          <button v-if="hasMoreOlder" class="load-older glass-btn" :disabled="loadingOlder || loadingMessages" @click="loadOlderMessages">{{ loadingOlder ? 'Loading…' : 'Load earlier messages' }}</button>
+          <p v-if="currentConvId && !loadingMessages && !messageError && !messages.length" class="chat-status">No messages yet. Say hello.</p>
           <div v-if="loadingOlder" class="text-xs text-white/40 text-center mb-2">Loading older messages...</div>
 
           <template v-if="currentConvId">
-            <div :style="{ height: topSpacerHeight + 'px' }"></div>
             <div
-              v-for="m in visibleMessages"
+              v-for="m in messages"
               :key="m.id"
               class="msg-row"
             >
@@ -567,7 +367,6 @@ onBeforeUnmount(() => {
                 </div>
               </div>
             </div>
-            <div :style="{ height: bottomSpacerHeight + 'px' }"></div>
           </template>
 
           <div v-if="!currentConvId && !pendingDirect" class="text-sm text-white/30 mt-8 text-center">
@@ -575,19 +374,13 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <footer class="p-3 border-t border-white/5 flex gap-2">
-          <input
-            v-model="text"
-            type="text"
-            class="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 outline-none focus:border-eter-accent"
-            placeholder="Write a message..."
-            @keyup.enter="sendMessage"
-            :disabled="!currentConvId"
-          />
-          <button class="cta" @click="sendMessage" :disabled="sending || !currentConvId">
-            Send
-          </button>
-        </footer>
+        <form class="message-composer" @submit.prevent="sendMessage">
+          <label class="sr-only" for="message-draft">Write a message</label>
+          <textarea id="message-draft" v-model="text" rows="2" maxlength="4000" placeholder="Write a message…"
+            :disabled="!currentConvId" @keydown.enter.exact="event => { if (!event.isComposing) { event.preventDefault(); sendMessage() } }" />
+          <button class="cta" type="submit" :disabled="sending || !currentConvId || !text.trim()">{{ sending ? 'Sending…' : 'Send' }}</button>
+          <span class="composer-hint">Shift + Enter for a new line · {{ text.length }}/4000</span>
+        </form>
       </section>
     </div>
     </section>
@@ -645,25 +438,31 @@ onBeforeUnmount(() => {
   border-color: rgba(143,195,255,.18);
 }
 .time{
-  font-size:.625rem;
-  color: rgba(255,255,255,.3);
+  font-size:12px;
+  color:rgba(255,255,255,.6);
   margin-top:.15rem;
 }
 
-@media (max-width: 767px) {
-  .messages-shell > div {
-    height: auto;
-    min-height: calc(100vh - 130px);
-    flex-direction: column;
-  }
-
-  aside {
-    width: 100%;
-    max-height: 280px;
-  }
-
-  .msg {
-    max-width: 86%;
-  }
+.messages-layout { display:flex; gap:16px; height:calc(100dvh - 130px); min-height:420px; }
+.conversation-sidebar { width:288px; flex-shrink:0; min-height:0; }
+.conversation-panel { flex:1; min-height:0; }
+.message-viewport { min-height:0; overflow-anchor:none; }
+.bubble { white-space:pre-wrap; overflow-wrap:anywhere; }
+.chat-back { display:none; }
+.chat-error { padding:12px; color:#ffaaa0; font-size:14px; }
+.chat-error button, .chat-status button { text-decoration:underline; margin-left:8px; }
+.chat-status { padding:12px; color:rgba(255,255,255,.7); font-size:14px; }
+.load-older { display:block; margin:0 auto 16px; padding:10px 16px; border:1px solid #ffffff30; border-radius:8px; font-size:14px; }
+.message-composer { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:12px; border-top:1px solid #ffffff16; }
+.message-composer textarea { min-width:0; resize:vertical; max-height:180px; background:#ffffff08; color:inherit; border:1px solid #ffffff25; border-radius:12px; padding:10px 12px; font:inherit; }
+.composer-hint { grid-column:1/-1; color:rgba(255,255,255,.6); font-size:12px; }
+@media (max-width:767px) {
+  .messages-layout { height:calc(100dvh - 125px); min-height:360px; }
+  .conversation-sidebar { width:100%; }
+  .conversation-panel { display:none; }
+  .is-thread-open .conversation-sidebar { display:none; }
+  .is-thread-open .conversation-panel { display:flex; }
+  .chat-back { display:block; min-height:44px; padding-right:12px; }
+  .msg { max-width:90%; }
 }
 </style>
