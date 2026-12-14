@@ -91,15 +91,15 @@ function onChange(ev: Event) {
 <style scoped>
 .dropzone{
   border: 1px dashed rgba(255,255,255,.22);
-  border-radius: 14px;
+  border-radius: 0;
   padding: 22px;
   background: rgba(255,255,255,.02);
   transition: all .15s ease;
 }
 .dropzone.dragging{
-  background: rgba(160,120,255,.10);
-  border-color: rgba(160,120,255,.45);
-  box-shadow: 0 0 0 3px rgba(160,120,255,.15) inset;
+  background: rgba(241,59,43,.10);
+  border-color: rgba(241,59,43,.45);
+  box-shadow: 0 0 0 3px rgba(241,59,43,.15) inset;
 }
 .dropzone.disabled{ opacity: .6; pointer-events: none; }
 

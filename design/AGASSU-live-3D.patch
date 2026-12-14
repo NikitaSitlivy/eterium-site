@@ -1,0 +1,205 @@
+diff --git a/src/lib/game-showcase/scene.ts b/src/lib/game-showcase/scene.ts
+index 8207fe9..3880354 100644
+--- a/src/lib/game-showcase/scene.ts
++++ b/src/lib/game-showcase/scene.ts
+@@ -1,4 +1,5 @@
+ import * as THREE from 'three'
++import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+ import { advanceFrame } from './frameClock'
+ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
+@@ -18,7 +19,9 @@ export async function createShowcase(host: HTMLElement, onReady: () => void, opt
+   const mobile = host.clientWidth < 700
+   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+   const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' })
+-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, options.quality ? 1.5 : 1))
++  const nextFrame = () => new Promise<number>(resolve => requestAnimationFrame(resolve))
++  await nextFrame()
++  if (!host.isConnected) { renderer.dispose(); throw new Error('Showcase unmounted') }
+   renderer.outputColorSpace = THREE.SRGBColorSpace
+   renderer.toneMapping = THREE.ACESFilmicToneMapping
+   renderer.toneMappingExposure = 1.3
+@@ -84,14 +87,16 @@ export async function createShowcase(host: HTMLElement, onReady: () => void, opt
+   const coping=poolTile
+   for(const x of [-9,9]) {box(.55,.25,48,x,.35,-13,coping);box(.09,.04,48,x*.94,.22,-13,metal)}
+   for(const z of [8,-34])box(18,.25,.55,0,.35,z,coping)
++  const lampCover = new THREE.MeshBasicMaterial({ color: 0xfff3d9 })
++  const skylight = new THREE.MeshBasicMaterial({ color: 0xc8d3cb })
+   for(let z=4;z>=-40;z-=8){
+     for(const side of [-1,1]){
+       box(1.25,15,1.4,side*13,7.5,z,pale)
+       box(1.7,.4,1.9,side*13,.6,z,coping)
+-      box(.22,.08,4,side*9,13.8,z,new THREE.MeshBasicMaterial({color:0xfff3d9}))
++      box(.22,.08,4,side*9,13.8,z,lampCover)
+     }
+     box(28,.6,1.4,0,15,z,pale)
+-    box(3,.08,5,0,15.35,z-3,new THREE.MeshBasicMaterial({color:0xc8d3cb}))
++    box(3,.08,5,0,15.35,z-3,skylight)
+   }
+   box(.4,16,58,-17,8,-15,pale);box(.4,16,58,17,8,-15,pale)
+   box(35,16,.5,0,8,-43,pale)
+@@ -118,6 +123,28 @@ export async function createShowcase(host: HTMLElement, onReady: () => void, opt
+     scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve,24,.065,8,false),railMaterial))
+   }
+   for(let y=-1.5;y<.8;y+=.5)box(.09,.07,1.2,8.3,y,3.4,railMaterial)
++  // The pool architecture is static. Bake its transforms once, preserving UVs and shadows.
++  const boxes = new Map<THREE.Material, THREE.Mesh<THREE.BoxGeometry, THREE.Material>[]>()
++  for (const mesh of scene.children) {
++    if (!(mesh instanceof THREE.Mesh) || !(mesh.geometry instanceof THREE.BoxGeometry)) continue
++    const group = boxes.get(mesh.material) ?? []
++    group.push(mesh)
++    boxes.set(mesh.material, group)
++  }
++  for (const group of boxes.values()) {
++    if (group.length < 2) continue
++    const geometry = mergeGeometries(group.map(mesh => {
++      mesh.updateMatrix()
++      return mesh.geometry.clone().applyMatrix4(mesh.matrix)
++    }))
++    if (!geometry) continue
++    const batch = new THREE.Mesh(geometry, group[0].material)
++    batch.castShadow = batch.receiveShadow = true
++    scene.remove(...group)
++    scene.add(batch)
++    group.forEach(mesh => mesh.geometry.dispose())
++  }
++  boxes.clear()
+   const reflection = new Reflector(new THREE.PlaneGeometry(17.5,41.5), { color:0x82a9a0, textureWidth:mobile?256:512, textureHeight:mobile?256:512, clipBias:.004 })
+   reflection.rotation.x=-Math.PI/2;reflection.position.set(0,-.25,-13);scene.add(reflection)
+   // Keep real reflections in light mode, but reuse their texture between updates.
+@@ -188,17 +215,22 @@ export async function createShowcase(host: HTMLElement, onReady: () => void, opt
+   dustGeo.setAttribute('position',new THREE.BufferAttribute(dustPos,3))
+   const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0x8df4ff,size:.025,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));portalWorld.add(dust)
+   async function loadMaterial(material:THREE.MeshStandardMaterial,name:string){
+-    await Promise.all(['Color','NormalGL','Roughness'].map(async channel=>{
++    const results = await Promise.allSettled(['Color','NormalGL','Roughness'].map(async channel=>{
+       const t=await textureLoader.loadAsync('/media/game/materials/'+name+'-'+channel+'.webp')
++      // Decode off the render path. Browsers can still upload the original image if decode fails.
++      if (material === poolTile && t.image.decode) await t.image.decode().catch(() => {})
+       if(disposed){t.dispose();return}
+       textures.add(t);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
+       if(channel==='Color'){t.colorSpace=THREE.SRGBColorSpace;material.map=t}
+       if(channel==='NormalGL')material.normalMap=t
+       if(channel==='Roughness')material.roughnessMap=t
+-      material.needsUpdate=true;dirty=true;wake()
++      material.needsUpdate=true;dirty=true
++      if (material !== poolTile) wake()
+     }))
++    const failed = results.find(result => result.status === 'rejected')
++    if (failed?.status === 'rejected') throw failed.reason
+   }
+-  void loadMaterial(poolTile,'backrooms').catch(error=>console.warn('AGASSU Backrooms material unavailable',error))
++  const poolReady = loadMaterial(poolTile,'backrooms').catch(error=>console.warn('AGASSU Backrooms material unavailable',error))
+   let portalAssetsStarted=false
+   function loadPortalAssets(){
+   if(portalAssetsStarted)return
+@@ -236,19 +268,64 @@ export async function createShowcase(host: HTMLElement, onReady: () => void, opt
+   }
+   let pointerX=0,pointerY=0,dragX=0,downX=0,dragging=false,elapsed=0,last=0,lastDraw=0,frame=0,firstFrame=true
+   let sampleFrames=0,sampleDuration=0
+-  const look=new THREE.Vector3()
++  const look=new THREE.Vector3(), target=new THREE.Vector3(), reflectedFrom=new THREE.Vector3()
++  let lastWidth = 0, lastHeight = 0, lastRatio = 0, lastQuality = false
+   const resize=()=>{
+     const w=host.clientWidth,h=host.clientHeight
+     if(!w||!h)return
+     camera.aspect=w/h;camera.updateProjectionMatrix()
+     // Bound pixel work on large/Retina screens, keeping the CSS canvas full size.
+     const ratio=quality&&!preview?Math.min(devicePixelRatio,1.5):Math.min(devicePixelRatio,1,Math.sqrt(921600/(w*h)))*resolutionScale
+-    renderer.setPixelRatio(ratio);renderer.setSize(w,h);composer?.setPixelRatio(ratio);composer?.setSize(w,h)
++    if (lastWidth === w && lastHeight === h && lastRatio === ratio && lastQuality === quality) return
++    lastWidth = w; lastHeight = h; lastRatio = ratio; lastQuality = quality
++    renderer.setDrawingBufferSize(w, h, ratio)
++    composer?.setPixelRatio(ratio);composer?.setSize(w,h)
+     reflection.getRenderTarget().setSize(quality&&!preview?1024:mobile?256:512,quality&&!preview?1024:mobile?256:512)
+     reflectionTime=-Infinity;dirty=true
+     if(!firstFrame)wake()
+   }
+-  const observer=new ResizeObserver(resize);observer.observe(host);resize()
++  // Start with the final material, then prepare the output and reflection shaders.
++  // The two targets have different colour spaces and tone mapping.
++  function releaseResources() {
++    mixer?.stopAllAction()
++    disposeObject(scene)
++    textures.forEach(t => t.dispose())
++    reflection.getRenderTarget().dispose()
++    composer?.dispose()
++    bloom?.dispose()
++    ktx.dispose()
++    renderer.dispose()
++    renderer.domElement.remove()
++  }
++  function checkMounted() {
++    if (!host.isConnected) throw new Error('Showcase unmounted')
++  }
++  try {
++    await poolReady
++    checkMounted()
++    resize()
++    for (const texture of textures) {
++      await nextFrame()
++      checkMounted()
++      renderer.initTexture(texture)
++    }
++    await nextFrame()
++    checkMounted()
++    await renderer.compileAsync(poolWorld, camera, scene)
++    checkMounted()
++    renderer.setRenderTarget(reflection.getRenderTarget())
++    try {
++      await renderer.compileAsync(poolWorld, camera, scene)
++    } finally {
++      renderer.setRenderTarget(null)
++    }
++    await nextFrame()
++    checkMounted()
++  } catch (error) {
++    releaseResources()
++    throw error
++  }
++  const observer=new ResizeObserver(resize);observer.observe(host)
+   const intersection=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;wake()},{threshold:.01});intersection.observe(host)
+   const visibilityChange=()=>wake()
+   document.addEventListener('visibilitychange',visibilityChange)
+@@ -308,15 +385,19 @@ export async function createShowcase(host: HTMLElement, onReady: () => void, opt
+     portal.group.visible=frameHolder.visible=location==='portal'
+     portalLight.intensity=location==='portal'?150:0
+     const narrow=host.clientWidth<700
+-    const target=location==='pool'?new THREE.Vector3(narrow?1:-1.8,2.9,narrow?24:18):new THREE.Vector3(narrow?4:1.3,4.7,narrow?20:14)
++    if (location === 'pool') target.set(narrow?1:-1.8,2.9,narrow?24:18)
++    else target.set(narrow?4:1.3,4.7,narrow?20:14)
+     target.x+=paused?0:pointerX*1.1+dragX;target.y+=paused?0:pointerY*-.55
+     camera.position.lerp(target,1-Math.exp(-2.8*dt))
+     look.set(location==='pool'?0:narrow?4:1.4,location==='pool'?1:3.15,location==='pool'?-22:-6);camera.lookAt(look)
+     if(character)character.visible=location==='portal'
+     reflection.visible=location==='pool'
+     lowWater.visible=false
+-    reflectionDue=quality||dirty||now-reflectionTime>=100
+-    if(reflectionDue)reflectionTime=now
++    // The pool itself never moves. Ripples still animate in the water shader.
++    reflectionDue = location === 'pool' && (dirty || (
++      (quality || now - reflectionTime >= 100) && reflectedFrom.distanceToSquared(camera.position) > 0.000001
++    ))
++    if (reflectionDue) { reflectionTime = now; reflectedFrom.copy(camera.position) }
+     if(quality)ensureComposer().render();else renderer.render(scene,camera)
+     if(diagnostics) {
+       host.dataset.renderCount=String(++renderCount);host.dataset.shadows=String(renderer.shadowMap.enabled)
+@@ -335,6 +416,17 @@ export async function createShowcase(host: HTMLElement, onReady: () => void, opt
+     setPaused(next){paused=next;dirty=true;wake()},
+     setQuality(next){quality=next&&!preview;renderer.shadowMap.enabled=quality;renderer.shadowMap.needsUpdate=true;resize();wake()},
+     setPreview(next){preview=next;if(next)quality=false;renderer.shadowMap.enabled=quality;dragX=0;resize();wake()},
+-    dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();intersection.disconnect();document.removeEventListener('visibilitychange',visibilityChange);pointerHost.removeEventListener('pointermove',move);renderer.domElement.removeEventListener('pointerdown',down);renderer.domElement.removeEventListener('pointerup',up);renderer.domElement.removeEventListener('pointercancel',up);mixer?.stopAllAction();disposeObject(scene);textures.forEach(t=>t.dispose());reflection.getRenderTarget().dispose();composer?.dispose();bloom?.dispose();ktx.dispose();renderer.dispose();renderer.domElement.remove()}
++    dispose(){
++      disposed = true
++      cancelAnimationFrame(frame)
++      observer.disconnect()
++      intersection.disconnect()
++      document.removeEventListener('visibilitychange',visibilityChange)
++      pointerHost.removeEventListener('pointermove',move)
++      renderer.domElement.removeEventListener('pointerdown',down)
++      renderer.domElement.removeEventListener('pointerup',up)
++      renderer.domElement.removeEventListener('pointercancel',up)
++      releaseResources()
++    }
+   }
+ }

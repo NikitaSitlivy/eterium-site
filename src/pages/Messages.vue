@@ -273,7 +273,7 @@ onBeforeUnmount(thread.dispose)
 </script>
 
 <template>
-  <main class="eter-page messages-page">
+  <main id="main-content" class="eter-page messages-page">
     <div class="eter-frame">
     <section class="eter-section messages-shell">
     <div class="messages-layout" :class="{ 'is-thread-open': mobileThreadOpen }">
@@ -402,14 +402,14 @@ onBeforeUnmount(thread.dispose)
   text-align:left;
   border:1px solid transparent;
   background: rgba(255,255,255,.01);
-  border-radius: .75rem;
+  border-radius: 2px;
   padding:.4rem .45rem;
   transition: background .12s ease, border .12s ease;
 }
 .conv-item:hover{ background: rgba(255,255,255,.04); }
 .conv-item.active{
-  background: rgba(142,180,255,.12);
-  border-color: rgba(142,180,255,.35);
+  background: rgba(239,58,43,.12);
+  border-color: rgba(239,58,43,.35);
 }
 .msg-row {
   margin-bottom: 8px;
@@ -426,7 +426,7 @@ onBeforeUnmount(thread.dispose)
 .bubble{
   background: rgba(255,255,255,.04);
   border: 1px solid rgba(255,255,255,.04);
-  border-radius: 1rem;
+  border-radius: 2px;
   padding:.35rem .7rem .4rem;
   font-size:.875rem;
   line-height:1.3;
@@ -434,8 +434,8 @@ onBeforeUnmount(thread.dispose)
   word-break: break-word;
 }
 .msg.mine .bubble{
-  background: rgba(143,195,255,.12);
-  border-color: rgba(143,195,255,.18);
+  background: rgba(239,58,43,.12);
+  border-color: rgba(239,58,43,.18);
 }
 .time{
   font-size:12px;
@@ -452,9 +452,9 @@ onBeforeUnmount(thread.dispose)
 .chat-error { padding:12px; color:#ffaaa0; font-size:14px; }
 .chat-error button, .chat-status button { text-decoration:underline; margin-left:8px; }
 .chat-status { padding:12px; color:rgba(255,255,255,.7); font-size:14px; }
-.load-older { display:block; margin:0 auto 16px; padding:10px 16px; border:1px solid #ffffff30; border-radius:8px; font-size:14px; }
+.load-older { display:block; margin:0 auto 16px; padding:10px 16px; border:1px solid #ffffff30; border-radius: 2px; font-size:14px; }
 .message-composer { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:12px; border-top:1px solid #ffffff16; }
-.message-composer textarea { min-width:0; resize:vertical; max-height:180px; background:#ffffff08; color:inherit; border:1px solid #ffffff25; border-radius:12px; padding:10px 12px; font:inherit; }
+.message-composer textarea { min-width:0; resize:vertical; max-height:180px; background:#ffffff08; color:inherit; border:1px solid #ffffff25; border-radius: 2px; padding:10px 12px; font:inherit; }
 .composer-hint { grid-column:1/-1; color:rgba(255,255,255,.6); font-size:12px; }
 @media (max-width:767px) {
   .messages-layout { height:calc(100dvh - 125px); min-height:360px; }

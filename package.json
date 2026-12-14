@@ -10,6 +10,7 @@
     "typecheck": "vue-tsc --noEmit",
     "test:foundations": "node --test scripts/check-foundations.mjs",
     "test:messages": "node scripts/check-messages.mjs",
+    "test:players": "node --test scripts/check-player-search.mjs",
     "dev:game": "node scripts/dev-with-game.mjs"
   },
   "dependencies": {

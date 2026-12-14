@@ -4,12 +4,13 @@ import { useRouter } from 'vue-router'
 import AppHeader from './components/site/AppHeader.vue'
 import AuthForm from './components/AuthForm.vue'
 import { useAuth } from './composables/useAuth'
-import './assets/styles/home.css'
+import AppFooter from './components/site/AppFooter.vue'
+import StorageNotice from './components/site/StorageNotice.vue'
+
 const router = useRouter()
 const { ensureAuthInitialized, recoveringPassword, user } = useAuth()
 const authOpen = ref(false), mode = ref<'signin' | 'signup'>('signin')
 const dialog = ref<HTMLElement | null>(null)
-const cookieConsent = ref<string | null>(null)
 let trigger: HTMLElement | null = null
 let previousOverflow = ''
 function openAuth(next: 'signin' | 'signup') { mode.value = next; authOpen.value = true }
@@ -41,12 +42,7 @@ watch(authOpen, async open => {
 watch(user, value => { if (!value && router.currentRoute.value.meta.auth) void router.replace('/login') })
 watch(recoveringPassword, value => { if (value) { closeAuth(); void router.replace('/reset') } }, { immediate: true })
 watch(() => router.currentRoute.value.fullPath, closeAuth)
-function setConsent(value: string) {
-  cookieConsent.value = value
-  try { localStorage.setItem('eterium_cookie_consent', value) } catch {}
-}
 onMounted(() => {
-  try { cookieConsent.value = localStorage.getItem('eterium_cookie_consent') } catch {}
   void ensureAuthInitialized().catch(() => { /* Auth screens display the recoverable error. */ })
 })
 onBeforeUnmount(() => {
@@ -58,7 +54,9 @@ onBeforeUnmount(() => {
   <div>
     <div :inert="authOpen || undefined">
       <AppHeader @signin="openAuth('signin')" @signup="openAuth('signup')" />
+      <StorageNotice v-if="$route.path !== '/'" />
       <RouterView />
+      <AppFooter v-if="$route.path !== '/'" />
     </div>
     <Teleport to="body">
       <div v-if="authOpen" class="account-modal" @click.self="closeAuth">
@@ -68,9 +66,5 @@ onBeforeUnmount(() => {
         </section>
       </div>
     </Teleport>
-    <aside v-if="!cookieConsent && !authOpen" class="cookie-consent" aria-label="Cookie notice">
-      <div class="cookie-consent__copy"><strong>Privacy & storage</strong><span>We use essential storage for sign-in and preferences. Read our <RouterLink to="/privacy">Privacy Policy</RouterLink>.</span></div>
-      <div class="cookie-consent__actions"><button class="cookie-consent__button cookie-consent__button--ghost" @click="setConsent('declined')">Dismiss</button><button class="cookie-consent__button" @click="setConsent('accepted')">Got it</button></div>
-    </aside>
   </div>
 </template>

@@ -1,5 +1,5 @@
 <template>
-  <main class="eter-page">
+  <main id="main-content" class="eter-page document-page">
     <div class="eter-frame">
       <section class="eter-section eter-hero">
         <div class="eter-hero-panel">
@@ -17,7 +17,7 @@
       <section class="eter-section eter-content">
     <div class="max-w-3xl mx-auto eter-panel p-8 md:p-10">
 
-      <div class="space-y-8 text-white/85 leading-relaxed">
+      <div class="space-y-8 leading-relaxed">
         <section>
           <p>
             Welcome to <b>Eterium</b>. This Privacy Policy explains how we collect, use, and protect your personal data while you use
@@ -119,7 +119,7 @@
             For privacy inquiries, please reach out to  
             <a href="mailto:privacy@eterium.space" class="link">privacy@eterium.space</a>.
           </p>
-          <p class="text-sm text-white/50 mt-3">Last updated: November 2025</p>
+          <p class="text-sm muted mt-3">Last updated: November 2025</p>
         </section>
       </div>
 
@@ -128,41 +128,3 @@
     </div>
   </main>
 </template>
-
-<script setup lang="ts"></script>
-
-<style scoped>
-.glass-card {
-  background: radial-gradient(
-      120% 120% at 10% -20%,
-      rgba(160, 190, 255, 0.08),
-      rgba(255, 255, 255, 0) 60%
-    ),
-    linear-gradient(180deg, rgba(18, 20, 26, 0.9), rgba(12, 14, 18, 0.9));
-  border-radius: 20px;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
-}
-
-.subtitle {
-  font-size: 1.2rem;
-  font-weight: 700;
-  margin-bottom: 0.6rem;
-  background: linear-gradient(90deg, #a0c8ff, #c5b3ff);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.divider {
-  height: 1px;
-  background: rgba(255, 255, 255, 0.08);
-  margin: 1.8rem 0;
-}
-
-.link {
-  color: #a5c8ff;
-  text-decoration: underline dotted;
-}
-.link:hover {
-  color: #fff;
-}
-</style>

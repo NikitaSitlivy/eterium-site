@@ -1,5 +1,5 @@
 <template>
-  <main class="eter-page">
+  <main id="main-content" class="eter-page">
     <div class="eter-frame">
       <section class="eter-section eter-hero">
         <div class="eter-hero-panel">
@@ -28,7 +28,7 @@
         <div v-else class="inventory-grid">
           <div v-for="it in items" :key="it.key" class="eter-panel inventory-card">
             <div class="inventory-art">
-              <img :src="it.icon_url" :alt="it.name" loading="lazy" />
+              <RewardIcon :name="it.name" :url="it.icon_url" />
             </div>
             <div class="inventory-meta">
               <div class="inventory-name" :title="it.name">{{ it.name }}</div>
@@ -45,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import RewardIcon from '../components/RewardIcon.vue'
 import { onMounted, ref, computed } from 'vue'
 import { supabase } from '../lib/superbase'
 import { useAuth } from '../composables/useAuth'
@@ -54,13 +55,13 @@ type ItemRow = {
     id: string
     name: string
     rarity: 'common'|'uncommon'|'rare'|'epic'|'legendary'
-    icon_url: string
+    icon_url: string | null
     meta: Record<string, unknown>
   } | {
     id: string
     name: string
     rarity: 'common'|'uncommon'|'rare'|'epic'|'legendary'
-    icon_url: string
+    icon_url: string | null
     meta: Record<string, unknown>
   }[] | null
   acquired_at: string
@@ -150,7 +151,7 @@ onMounted(async () => { userId.value = user.value?.id ?? null; await loadMore() 
   place-items: center;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 8px;
+  border-radius: 0;
   background: rgba(0, 0, 0, 0.4);
 }
 
@@ -163,6 +164,7 @@ onMounted(async () => { userId.value = user.value?.id ?? null; await loadMore() 
 
 .inventory-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -170,16 +172,13 @@ onMounted(async () => { userId.value = user.value?.id ?? null; await loadMore() 
 
 .inventory-name {
   min-width: 0;
-  overflow: hidden;
   color: rgba(255, 255, 255, 0.95);
   font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .inventory-rarity {
   flex: 0 0 auto;
-  border-radius: 6px;
+  border-radius: 0;
   padding: 0.22rem 0.5rem;
   font-size: 10px;
   line-height: 1;

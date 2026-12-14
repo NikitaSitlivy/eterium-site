@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <radialGradient id="glow"><stop stop-color="#bd72ff" stop-opacity=".65"/><stop offset="1" stop-color="#9234f7" stop-opacity="0"/></radialGradient>
+    <linearGradient id="metal" x2=".3" y2="1">
+      <stop stop-color="#ffe6cf"/><stop offset=".4" stop-color="#e3c2ff"/><stop offset=".65" stop-color="#8454b1"/><stop offset="1" stop-color="#e5b9ff"/>
+    </linearGradient>
+    <g id="rays" fill="url(#metal)">
+      <path d="m80 7 8 32-8 15-8-15Zm-33 9 14 23-1 12-8-8Zm66 0L99 39l1 12 8-8Z"/>
+      <path d="M21 35 52 57 41 56Zm118 0-31 22 11-1Z"/>
+      <path d="m80 17 4 18-4 8-4-8Z" fill="#472658"/>
+    </g>
+  </defs>
+  <circle cx="80" cy="80" r="80" fill="url(#glow)"/>
+  <g fill="none" stroke="#af7dd6">
+    <circle cx="80" cy="80" r="57" stroke-width="2" stroke-dasharray="2 4"/>
+    <circle cx="80" cy="80" r="48"/>
+  </g>
+  <use href="#rays"/><use href="#rays" transform="translate(160 160) rotate(180)"/>
+  <path d="M15 80 80 45l65 35-65 35Z" fill="#2a173c" stroke="url(#metal)" stroke-width="2"/>
+  <path d="M25 80Q80 25 135 80Q80 135 25 80Z" fill="url(#metal)"/>
+  <circle cx="80" cy="80" r="25" fill="#271434" stroke="#fff3d6" stroke-width="2"/>
+  <circle cx="80" cy="80" r="19" fill="#9750de" stroke="#cfa2ff" stroke-width="3" stroke-dasharray="2 4"/>
+  <path d="M80 59 90 80 80 101 70 80Z" fill="#130b13"/>
+  <path d="M80 69 83 80 80 91 77 80ZM8 80l6-7 6 7-6 7Zm132 0 6-7 6 7-6 7Z" fill="#fff0c2"/>
+</svg>

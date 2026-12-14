@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from 'vite'
+import { pageMetadata, missingPage } from './src/pageMetadata'
 import vue from '@vitejs/plugin-vue'
 import { isPublicSupabaseKey } from './src/lib/authSafety'
 
@@ -12,7 +13,23 @@ export default defineConfig(({ command, mode }) => {
   if (publicKey && !isPublicSupabaseKey(publicKey)) throw new Error('Only a publishable key or an anon-role JWT may be used in the browser.')
   return {
   cacheDir: '.vite',
-  plugins: [vue()],
+  plugins: [vue(), {
+    name: 'static-page-entries',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      const entry = bundle['index.html']
+      if (entry?.type !== 'asset') return
+      // GitHub Pages serves 404.html for every path without a matching file.
+      const html = String(entry.source)
+      for (const [path, [title, description]] of Object.entries({ ...pageMetadata, '/404': missingPage })) {
+        if (path === '/') continue
+        const source = html.replace(/<title>.*?<\/title>/, '<title>' + title + '</title>')
+          .replace(/(property="og:title" content=")[^"]*/, '$1' + title)
+          .replace(/((?:name="description"|property="og:description")\s+content=")[^"]*/g, '$1' + description)
+        this.emitFile({ type: 'asset', fileName: path === '/404' ? '404.html' : path.slice(1) + '/index.html', source })
+      }
+    },
+  }],
   server: {
     port: 5173,
     host: true

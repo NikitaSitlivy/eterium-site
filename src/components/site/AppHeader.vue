@@ -1,26 +1,25 @@
 <template>
-  <header class="app-header">
+  <header class="app-header" :class="{ 'over-scene': $route.path === '/' }">
     <a class="rift-skip" href="#main-content">Skip to content</a>
     <div class="app-header__bar home-shell">
-      <RouterLink class="brand-mark" to="/" aria-label="Eterium home">
-        <span class="editorial-wordmark">AGASSU</span>
-      </RouterLink>
+      <BrandMark />
 
       <nav class="app-header__nav" aria-label="Primary navigation">
-        <RouterLink v-for="item in navItems" :key="item.href" :to="item.href">{{ item.label }}</RouterLink>
+        <RouterLink v-for="item in navItems" :key="item.href" :to="item.href" :aria-current="$route.fullPath === item.href ? 'page' : undefined">{{ item.label }}</RouterLink>
+        <RouterLink to="/support">Support</RouterLink>
       </nav>
 
-      <div class="app-header__actions"><RouterLink to="/support" class="studio-wordmark">ETERIUM</RouterLink>
+      <div class="app-header__actions">
         <template v-if="isAuthed">
           <div class="auth-actions">
-            <button class="user-pill" type="button" @click.stop.prevent="toggleUserMenu">
+            <button class="user-pill" :aria-expanded="userMenu" type="button" @click.stop.prevent="toggleUserMenu">
               <img v-if="avatarUrl" :src="avatarUrl" alt="avatar" class="avatar-img" referrerpolicy="no-referrer" />
               <span v-else class="avatar-dot">{{ avatarInitial }}</span>
               <span class="user-label">{{ displayLabel }}</span>
             </button>
 
             <div class="notif-root">
-              <button class="notif-btn" type="button" aria-label="Notifications" @click.stop="toggleNotifs">
+              <button class="notif-btn" :aria-expanded="panelOpen" type="button" aria-label="Notifications" @click.stop="toggleNotifs">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path
                     d="M10 21h4a2 2 0 0 1-4 0Zm2-19a7 7 0 0 1 7 7v4l1 2H4l1-2v-4a7 7 0 0 1 7-7Z"
@@ -112,19 +111,21 @@
     <transition name="home-fade">
       <div v-if="menuOpen" id="mobile-navigation" class="app-header__drawer home-shell">
         <nav class="app-header__drawer-nav" aria-label="Mobile navigation">
-          <RouterLink v-for="item in navItems" :key="`${item.href}-mobile`" :to="item.href" @click="menuOpen = false">
+          <RouterLink v-for="item in navItems" :key="`${item.href}-mobile`" :to="item.href" :aria-current="$route.fullPath === item.href ? 'page' : undefined" @click="menuOpen = false">
             {{ item.label }}
           </RouterLink>
+          <RouterLink to="/support" @click="menuOpen = false">Support</RouterLink>
         </nav>
         <div class="app-header__drawer-actions">
           <template v-if="isAuthed">
             <RouterLink class="btn btn-ghost" to="/account" @click="menuOpen = false">{{ displayLabel }}</RouterLink>
             <RouterLink class="btn btn-ghost" to="/notifications" @click="menuOpen = false">Notifications</RouterLink>
             <RouterLink class="btn btn-ghost" to="/messages" @click="menuOpen = false">Messages</RouterLink>
+            <RouterLink class="btn btn-ghost" to="/inventory" @click="menuOpen = false">Inventory</RouterLink>
+            <RouterLink class="btn btn-ghost" to="/settings" @click="menuOpen = false">Settings</RouterLink>
             <button class="btn btn-secondary" type="button" @click="handleSignOut">Sign out</button>
           </template>
           <template v-else>
-            <button class="btn btn-ghost" type="button" @click="openAuth('signin')">Sign in</button>
             <button class="btn btn-primary" type="button" @click="openAuth('signup')">Sign up</button>
           </template>
         </div>
@@ -139,14 +140,8 @@ import { RouterLink, useRouter } from 'vue-router'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useAuth } from '../../composables/useAuth'
 import { supabase } from '../../lib/superbase'
-
-const navItems = [
-  
-  { label: 'World', href: '/#locations' },
-  {label:'Experience',href:'/#experience'},
-  { label: 'Development', href: '/#development' },
-  
-]
+import BrandMark from './BrandMark.vue'
+import { navItems } from './navigation'
 
 const router = useRouter()
 watch(() => router.currentRoute.value.fullPath, () => { menuOpen.value = false; userMenu.value = false; panelOpen.value = false })
@@ -287,6 +282,7 @@ function closeMenusOnEscape(e: KeyboardEvent) {
 
 function onDocClick(e: MouseEvent) {
   const target = e.target as HTMLElement
+  if (!target.closest('.app-header')) menuOpen.value = false
   if (!target.closest('.auth-actions')) userMenu.value = false
   if (!target.closest('.notif-root')) panelOpen.value = false
 }

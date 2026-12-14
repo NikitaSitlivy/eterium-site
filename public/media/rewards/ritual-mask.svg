@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="ivory" x2=".86" y2=".72">
+      <stop stop-color="#fffcda"/><stop offset=".48" stop-color="#c6ac83"/><stop offset="1" stop-color="#77614e"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop stop-color="#da4023" stop-opacity=".4"/><stop offset="1" stop-color="#da4023" stop-opacity="0"/></radialGradient>
+    <g id="half">
+      <path d="M80 30 56 37 39 25 30 12 33 39 44 59 33 57 39 84 51 103 63 128 80 142Z" fill="url(#ivory)" stroke="#f4dab3" stroke-width="1.5"/>
+      <path d="M30 12 41 39 58 50 55 59 44 57 33 39Z" fill="#675340"/>
+      <path d="m39 84 13 4 10 25 18 22v7l-17-14-12-25Z" fill="#554232"/>
+      <path d="m44 61 15 1 16 14-5 7-15-1-10-10Z" fill="#160f0f"/>
+      <path d="m50 67 18 9-10-1Z" fill="#ff392e"/>
+      <path d="m36 64 10 18 8 5-8 1ZM51 93l8-5 7 23ZM58 42l11 6 5 18Z" fill="#922f20"/>
+      <path d="M78 84 66 99l12-4Z" fill="#49372c"/>
+      <path d="m68 104 5 23 7 5v-26Z" fill="#17120f"/>
+      <path d="M75 108v11" stroke="#cfb994" stroke-width="2"/>
+      <path d="m48 88-5 10 3 13 3-13Z" fill="#ff5f3c"/>
+    </g>
+  </defs>
+  <circle cx="80" cy="80" r="80" fill="url(#glow)"/>
+  <circle cx="80" cy="77" r="55" stroke="#a04630" fill="none"/>
+  <use href="#half"/><use href="#half" transform="translate(160) scale(-1 1)"/>
+  <path d="m80 18 9 20-9 22-9-22Z" fill="#511d15" stroke="#f5d299"/>
+  <path d="m80 26 5 12-5 11-5-11Z" fill="#ff5536"/>
+  <path d="m80 65 3 13-3 11-3-11Z" fill="#fff0cb"/>
+</svg>

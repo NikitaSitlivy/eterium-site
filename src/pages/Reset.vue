@@ -50,8 +50,9 @@ onMounted(async () => {
 })
 </script>
 <template>
-  <main id="main-content" class="eter-page"><div class="eter-frame"><section class="eter-section">
-    <div class="eter-panel reset-panel auth-form">
+  <main id="main-content" class="account-access-page">
+    <div class="access-art reset-art" aria-hidden="true"></div>
+    <div class="account-access-panel auth-form">
       <RouterLink class="reset-back" to="/login">← Back to sign in</RouterLink>
       <p class="auth-eyebrow">ETERIUM ACCOUNT</p><h1>Reset password.</h1>
       <p v-if="loading" role="status">Checking your link…</p>
@@ -66,11 +67,5 @@ onMounted(async () => {
       </form>
       <p v-if="error" class="auth-error" role="alert">{{ error }}</p><p v-if="notice" class="auth-notice" role="status">{{ notice }}</p>
     </div>
-  </section></div></main>
+  </main>
 </template>
-<style scoped>
-.reset-panel { width:min(520px,100%); margin:30px auto; padding:28px; }
-h1 { font-size:clamp(30px,5vw,44px); line-height:1.08; margin:12px 0 22px; }
-.reset-back { display:inline-block; margin-bottom:24px; font-size:14px; text-decoration:underline; }
-.reset-account { display:block; margin-top:24px; text-align:center; }
-</style>

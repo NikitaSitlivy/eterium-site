@@ -1,31 +1,5 @@
-<script setup lang="ts">
-import { onMounted } from 'vue'
-
-onMounted(() => {
-  const links = document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')
-  links.forEach(link => {
-    link.addEventListener('click', e => {
-      const targetId = link.getAttribute('href')?.substring(1)
-      const target = document.getElementById(targetId || '')
-      if (target) {
-        e.preventDefault()
-        const headerOffset = 80 // adjust to match your header height
-        const elementPosition = target.getBoundingClientRect().top + window.scrollY
-        const offsetPosition = elementPosition - headerOffset
-
-        window.scrollTo({
-          top: offsetPosition,
-          behavior: 'smooth'
-        })
-      }
-    })
-  })
-})
-</script>
-
-
 <template>
-  <main class="eter-page">
+  <main id="main-content" class="eter-page document-page">
     <div class="eter-frame">
       <section class="eter-section eter-hero">
         <div class="eter-hero-panel">
@@ -151,8 +125,7 @@ onMounted(() => {
           email, nickname, avatar).
         </li>
         <li>
-          Cookies and analytics may be used to improve performance (details will
-          be described in the full policy).
+          Cookies and analytics may be used to improve performance.
         </li>
         <li>
           You can request deletion of your account and data where permitted by
@@ -160,8 +133,7 @@ onMounted(() => {
         </li>
       </ul>
       <p class="muted">
-        A detailed Privacy Policy will be published separately. Until then, the
-        basic principles described here apply.
+        Read the full <RouterLink class="link" to="/privacy">Privacy Policy</RouterLink>.
       </p>
     </section>
  <div class="eter-panel p-5 md:p-6 mt-5">
@@ -198,109 +170,9 @@ onMounted(() => {
         For content complaints:
         <a class="link" href="mailto:abuse@eterium.app">abuse@eterium.app</a>
       </p>
-      
+
     </section> -->
       </section>
     </div>
   </main>
 </template>
-
-<style scoped>
-.title {
-  font-size: 26px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: rgba(255, 255, 255, 0.98);
-}
-
-.card {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  background: radial-gradient(
-      120% 120% at 10% -20%,
-      rgba(160, 190, 255, 0.08),
-      rgba(255, 255, 255, 0) 60%
-    ),
-    linear-gradient(180deg, rgba(18, 20, 26, 0.9), rgba(12, 14, 18, 0.9));
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
-}
-.h2 {
-  font-size: 20px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.96);
-}
-.h3 {
-  font-size: 16px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.96);
-}
-.lead {
-  color: rgba(255, 255, 255, 0.88);
-  margin-top: 0.25rem;
-}
-
-.bullets {
-  margin-top: 0.6rem;
-  list-style: disc;
-  padding-left: 1.1rem;
-  color: rgba(255, 255, 255, 0.88);
-}
-.bullets li {
-  margin: 0.35rem 0;
-}
-
-.link {
-  color: #cfe0ff;
-  text-decoration: underline dotted;
-}
-.link:hover {
-  color: #fff;
-}
-.muted {
-  color: rgba(255, 255, 255, 0.65);
-}
-
-.toc {
-  padding: 0.8rem 0.9rem;
-}
-.toc-title {
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.92);
-  margin-bottom: 0.4rem;
-}
-.toc-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem 1rem;
-  font-size: 14px;
-}
-.toc-list a {
-  color: rgba(255, 255, 255, 0.85);
-}
-.toc-list a:hover {
-  color: #fff;
-  text-decoration: underline;
-}
-
-.note {
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 12px;
-  padding: 0.7rem 0.85rem;
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 14px;
-}
-.mt-4 {
-  margin-top: 1rem;
-}
-.mt-5 {
-  margin-top: 1.25rem;
-}
-.mt-6 {
-  margin-top: 1.5rem;
-}
-.py-8 {
-  padding-top: 2rem;
-  padding-bottom: 2rem;
-}
-</style>

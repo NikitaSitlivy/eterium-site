@@ -68,7 +68,7 @@ onMounted(load)
 </script>
 
 <template>
-  <main class="eter-page">
+  <main id="main-content" class="eter-page">
     <div class="eter-frame">
       <section class="eter-section eter-hero">
         <div class="eter-hero-panel">

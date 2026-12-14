@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <radialGradient id="halo"><stop stop-color="#e32f25" stop-opacity=".45"/><stop offset="1" stop-color="#e32f25" stop-opacity="0"/></radialGradient>
+    <linearGradient id="silver" x2=".2" y2="1">
+      <stop stop-color="#f7f3dd"/><stop offset=".46" stop-color="#aba698"/><stop offset=".55" stop-color="#716d64"/><stop offset="1" stop-color="#ddd6c8"/>
+    </linearGradient>
+    <linearGradient id="red" x2=".4" y2=".85">
+      <stop stop-color="#ffb083"/><stop offset=".6" stop-color="#eb2e21"/><stop offset="1" stop-color="#870e14"/>
+    </linearGradient>
+    <g id="laurel" fill="url(#silver)">
+      <path d="M81 139Q35 129 28 83Q43 125 81 139"/>
+      <path d="M31 88Q16 81 19 60Q32 72 31 88M31 94Q27 72 40 65Q41 83 31 94M38 110Q20 104 15 85Q33 92 38 110"/>
+      <path d="M43 115Q33 98 43 85Q51 98 43 115M55 127Q36 126 26 110Q47 113 55 127M62 131Q47 121 50 105Q62 115 62 131M75 139Q58 146 43 133Q61 130 75 139"/>
+    </g>
+  </defs>
+  <circle cx="80" cy="80" r="80" fill="url(#halo)"/>
+  <circle cx="80" cy="78" r="54" fill="none" stroke="#aa9380" stroke-dasharray="60 5 2 5"/>
+  <use href="#laurel"/><use href="#laurel" transform="translate(160) scale(-1 1)"/>
+  <path d="M80 16C76 41 50 64 50 85a30 30 0 0 0 60 0C110 64 84 41 80 16Z" fill="url(#red)" stroke="#ff6147" stroke-width="2"/>
+  <path d="M80 19Q80 83 60 105Q43 88 61 60Z" fill="#ff5b38"/>
+  <path d="M76 41Q55 74 59 89Q65 66 76 41" fill="#ffd9ae"/>
+  <path d="m80 133 6 7-6 7-6-7ZM42 38l2-8 2 8 8 2-8 2-2 8-2-8-8-2Zm70 7 2-6 2 6 6 2-6 2-2 6-2-6-6-2Z" fill="#f9eac9"/>
+</svg>

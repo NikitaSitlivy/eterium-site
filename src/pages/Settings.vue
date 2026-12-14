@@ -112,7 +112,7 @@ async function deleteAccount() {
 </script>
 
 <template>
-  <main class="eter-page settings-page">
+  <main id="main-content" class="eter-page settings-page">
     <div class="eter-frame">
     <UiSpinner :overlay="true" :open="loading || deleting" label="Working…" />
     <section class="eter-section eter-hero">
@@ -148,11 +148,11 @@ async function deleteAccount() {
       <section class="eter-panel p-6 flex flex-col gap-4">
         <h2 class="font-semibold">Preferences</h2>
         <label class="flex items-center gap-2 text-sm">
-          <input type="checkbox" v-model="prefs.systemNotifs" class="accent-eter-accent" />
+          <input type="checkbox" v-model="prefs.systemNotifs" />
           Enable system notifications
         </label>
         <label class="flex items-center gap-2 text-sm">
-          <input type="checkbox" v-model="prefs.emailNotifs" class="accent-eter-accent" />
+          <input type="checkbox" v-model="prefs.emailNotifs" />
           Email notifications
         </label>
         <button class="glass-btn comet mt-2" @click="updatePrefs" :disabled="loading">
@@ -188,21 +188,3 @@ async function deleteAccount() {
     />
   </main>
 </template>
-
-<style scoped>
-.danger {
-  border-color: rgba(255, 80, 80, 0.35);
-  background: radial-gradient(
-      100% 80% at 20% -20%,
-      rgba(255, 80, 80, 0.14) 0,
-      rgba(255, 80, 80, 0) 60%
-    ),
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.06),
-      rgba(255, 255, 255, 0.03)
-    );
-  color: #ffb4b4;
-  box-shadow: 0 4px 14px rgba(255, 80, 80, 0.18);
-}
-</style>

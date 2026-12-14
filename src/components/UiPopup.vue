@@ -82,36 +82,3 @@ const icoWrapClass = computed(() => {
   }
 })
 </script>
-
-<style scoped>
-.popup-card{
-  @apply relative w-[92vw] max-w-md p-6 md:p-8 rounded-2xl text-left;
-  border: 1px solid rgba(255,255,255,.10);
-  background:
-    radial-gradient(120% 120% at 10% -20%, rgba(160,190,255,.10), rgba(255,255,255,0) 60%),
-    linear-gradient(180deg, rgba(18,20,26,.96), rgba(12,14,18,.96));
-  box-shadow: 0 18px 48px rgba(0,0,0,.55);
-}
-.title{ @apply text-xl font-semibold mb-2; }
-.msg{ @apply text-white/80 leading-relaxed; }
-.ico{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
-.ico-wrap{
-  @apply shrink-0 grid place-items-center w-9 h-9 rounded-lg border;
-  background: rgba(255,255,255,.05);
-  border-color: rgba(255,255,255,.14);
-}
-.ico-default{ color: #cde1ff; }
-.ico-success{ color: #8be39b; border-color: rgba(120,230,150,.35); background: rgba(120,230,150,.10); }
-.ico-warning{ color: #ffd27a; border-color: rgba(255,210,120,.35); background: rgba(255,210,120,.10); }
-.ico-danger{ color: #ff9c9c; border-color: rgba(255,120,120,.35); background: rgba(255,120,120,.10); }
-
-/* variant borders/glow */
-.popup-danger{ box-shadow: 0 18px 48px rgba(0,0,0,.55), 0 0 0 1px rgba(255,120,120,.25) inset; }
-.popup-warning{ box-shadow: 0 18px 48px rgba(0,0,0,.55), 0 0 0 1px rgba(255,210,120,.22) inset; }
-.popup-success{ box-shadow: 0 18px 48px rgba(0,0,0,.55), 0 0 0 1px rgba(120,230,150,.22) inset; }
-.popup-default{}
-
-/* transition same as раньше */
-.modal-fade-enter-active,.modal-fade-leave-active{ transition: opacity .18s ease; }
-.modal-fade-enter-from,.modal-fade-leave-to{ opacity: 0; }
-</style>

@@ -1,0 +1,142 @@
+@import './showcase.css';
+
+.agassu-site :is(h2,h3), .about-game h2, .feature-page h1, .core-number, .editorial-label b {
+  font: 400 var(--size, 28px)/1.07 var(--display);
+  text-transform: uppercase; letter-spacing: .005em; overflow-wrap: anywhere;
+}
+.manifesto, .editorial-development, .game-guide { background: var(--paper); color: var(--ink) }
+.manifesto {
+  padding: 3vw var(--edge); display: grid; align-items: start; gap: 1.8vw 3vw;
+  grid-template-columns: minmax(0, 1fr) 18% 26%;
+}
+.manifesto h2 { --size: 9.3vw }
+.manifesto-end { grid-area: 2 / 1 / 3 / -1; text-align: right }
+.manifesto-note { grid-area: 2 / 1; width: 20% }
+.manifesto-copy { font-size: clamp(15px, 1.15vw, 22px); line-height: 1.48; max-width: 35ch }
+.manifesto img { width: 100%; aspect-ratio: 1.35; object-fit: cover }
+.manifesto i, .core-list i, .core-aside i { display: block; width: 26px; height: 2px; margin: 8px 0 16px; background: var(--red) }
+.manifesto-note, .editorial-label, .places-grid p, .core-experience p, .threshold p, .world-gallery figcaption p {
+  font: 12px/1.55 var(--mono); text-transform: uppercase; letter-spacing: .045em;
+}
+.editorial-locations, .editorial-development, .core-experience, .game-release, .world-gallery, .game-guide, .game-questions {
+  padding: clamp(34px, 4vw, 90px) var(--edge);
+}
+.editorial-label { display: flex; align-items: center; gap: clamp(16px, 2vw, 34px); margin-bottom: clamp(22px, 2.4vw, 48px) }
+.editorial-label b { --size: 20px; color: var(--red) }
+.editorial-label i { flex: 1; height: 1px; background: currentColor; max-width: 27vw; opacity: .4 }
+.editorial-label small { font-size: inherit; margin-left: auto }
+.places-grid, .development-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 2vw }
+.places-grid figure { display: flex; flex-direction: column }
+.places-grid .place-main { grid-row: span 2 }
+.places-grid img, .development-grid img { width: 100%; aspect-ratio: 2.08; object-fit: cover }
+.place-main img { flex: 1 }
+.places-grid h3, .development-grid h3, .core-list h3 { --size: clamp(24px, 2.1vw, 44px); margin-bottom: 8px }
+.places-grid figcaption, .development-grid h3 { margin-top: 18px }
+.places-grid p, .core-list p { color: #d3cfc3 }
+.core-experience { isolation: isolate; overflow: hidden; position: relative; border-top: 1px solid #ffffff20; min-height: 34vw }
+.core-experience img { position: absolute; z-index: -2; inset: 0 0 0 auto; width: 63%; height: 100%; object-fit: cover; object-position: 35% center; mask-image: linear-gradient(90deg, transparent, #000 48%) }
+.core-number { position: absolute; z-index: -1; top: 6%; left: 30%; color: transparent; -webkit-text-stroke: 1px #e6d3ad80; --size: 28vw }
+.core-aside { position: absolute; top: 10%; right: var(--edge); text-align: right; text-shadow: 0 2px 6px black }
+.core-aside i { margin-left: auto }
+.core-list { display: grid; gap: clamp(18px, 2.8vw, 55px); max-width: 28vw }
+.core-list article { display: flex; gap: 18px }
+.core-list i { flex-shrink: 0 }
+.core-list p { max-width: 30ch }
+.development-grid { grid-template-columns: repeat(3,minmax(0,1fr)) }
+.development-grid p { max-width: 45ch; font-size: clamp(15px, 1.1vw, 21px) }
+.game-release { display: flex; align-items: center; gap: 30px; justify-content: space-between }
+.game-release > div { min-width: 0 }
+.game-release p { max-width: 64ch }
+.game-release h2, .guide-grid h2 { --size: clamp(34px, 4.3vw, 90px); margin-bottom: 20px }
+.game-release p { color: var(--muted) }
+.game-release > a { flex-shrink: 0 }
+.launch-controls { margin-top: 18px; font: 14px/1.5 var(--mono) }
+.threshold { display: flex; align-items: center; gap: 3vw; position: relative; isolation: isolate; padding: 3vw var(--edge); background: linear-gradient(95deg,#ef3425 5%,#6a100d 95%) }
+.threshold img { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .24; mix-blend-mode: luminosity }
+.threshold h2 { --size: 10vw; color: var(--ink) }
+.threshold button { margin-left: auto }
+.threshold span { font-size: 22px }
+.threshold p { align-self: start; text-align: right }
+
+.feature-page {
+  isolation: isolate; position: relative; padding: clamp(50px, 5vw, 95px) var(--edge);
+  min-height: clamp(535px, 48vw, 860px); display: flex; align-items: center;
+}
+.feature-image { position: absolute; z-index: -1; inset: 0 0 0 auto; width: 73%; height: 100%; object-fit: cover; mask-image: linear-gradient(90deg, transparent, #0004 19%, #000 48%) }
+.feature-copy { width: min(45%, 680px); min-width: 0; text-shadow: 0 1px 5px #0005 }
+.feature-copy h1 { --size: clamp(64px, 10.1vw, 196px); line-height: 1.02; margin: 20px 0 26px }
+.feature-copy h1 span { color: var(--red) }
+.feature-copy > p:not(.status-label) { max-width: 42ch; font-size: clamp(16px, 1.3vw, 23px); line-height: 1.45; overflow-wrap: anywhere }
+.feature-links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 30px; text-shadow: none }
+.feature-links a, .feature-links button { min-height: 54px }
+.feature-copy > [role=status] { font-family: var(--mono); margin-top: 14px; min-height: 1.5em }
+.feature-copy small { color: var(--muted) }
+.about-hero .feature-image { width: 65%; object-position: 10% center; mask-image: linear-gradient(90deg, transparent, #000 34%) }
+.missing-page h1 { --size: min(20vw, 400px) }
+.world-gallery, .game-questions { border-top: 1px solid var(--rule) }
+.world-gallery img { width: 100%; height: clamp(320px, 46vw, 920px); object-fit: cover }
+.world-gallery figcaption { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 22px }
+.world-gallery h2 { --size: clamp(25px, 3.2vw, 65px); margin-top: 6px }
+.world-gallery figcaption p { color: var(--muted) }
+.gallery-actions { display: flex }
+.gallery-actions button { width: clamp(46px, 5vw, 78px); aspect-ratio: 1; font-size: 27px; border: 1px solid #ffffff70 }
+.gallery-actions button + button { border-left: none }
+.gallery-actions button:hover { color: var(--ink); background: var(--red) }
+.guide-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 40px }
+.guide-grid p { max-width: 42ch }
+.guide-grid dl > div { display: flex; justify-content: space-between; border-top: 1px solid #0005; padding: 12px 0 }
+.guide-grid dd { font: bold 16px var(--mono); text-transform: uppercase }
+.game-questions details { padding: 20px 0; border-top: 1px solid var(--rule) }
+.game-questions summary { display: flex; gap: 20px; align-items: center; justify-content: space-between; cursor: pointer; font-size: clamp(18px, 1.6vw, 28px) }
+.game-questions summary::after { content: '+'; color: var(--red); font: 28px var(--mono) }
+.game-questions details[open] summary::after { content: '−' }
+.game-questions details p { margin-top: 14px; color: var(--muted); max-width: 74ch }
+
+@media (max-width: 1100px) {
+  .manifesto { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 26px 4vw; padding-block: 36px }
+  .manifesto h2 { --size: 10.5vw }
+  .manifesto-note { display: none }
+  .manifesto-end { grid-row: 3 }
+  .manifesto img { grid-area: 1 / 2 / 3 / 3; height: 100%; aspect-ratio: auto }
+  .core-list { max-width: 38vw }
+  .core-number { left: 36%; top: 20% }
+  .core-experience img { width: 60% }
+  .core-aside, .threshold p { display: none }
+  .feature-copy { width: 49% }
+}
+@media (max-width: 760px) {
+  .feature-page { display: block; min-height: 0; padding-block: 0 42px }
+  .feature-image, .about-hero .feature-image {
+    width: calc(100% + var(--edge) * 2); max-width: none; height: clamp(260px, 62vw, 410px);
+    margin: 0 calc(-1 * var(--edge)) -78px; position: relative; mask-image: linear-gradient(#000 52%,transparent); object-position: center;
+  }
+  .feature-copy { width: 100% }
+  .feature-copy h1 { --size: clamp(64px, 18vw, 110px); margin: 15px 0 20px }
+  .missing-page h1 { --size: 36vw }
+  .feature-links { gap: 10px; margin-top: 20px }
+  .feature-links :is(a,button) { padding: 12px; font-size: 12px; gap: 10px; flex-grow: 1 }
+  .guide-grid { grid-template-columns: 1fr; gap: 22px }
+  .world-gallery img { height: clamp(230px, 64vw, 390px) }
+  .world-gallery h2 { --size: 6vw }
+  .world-gallery figcaption { align-items: start; min-height: 86px }
+  .editorial-label small { display: none }
+  .editorial-label i { max-width: none }
+  .manifesto { display: flex; flex-direction: column; gap: 20px }
+  .manifesto h2 { --size: 17vw }
+  .manifesto .manifesto-end { --size: 14vw; align-self: end }
+  .manifesto-copy { font-size: 16px }
+  .manifesto img { aspect-ratio: 1.75 }
+  .manifesto i { margin-top: 0 }
+  .places-grid, .development-grid { grid-template-columns: 1fr; gap: 32px }
+  .places-grid img, .development-grid img { aspect-ratio: 1.6 }
+  .core-experience { padding-top: 54vw }
+  .core-experience img { width: 100%; height: 60vw; mask-image: linear-gradient(#000 55%, transparent) }
+  .core-number { --size: 42vw; top: auto; bottom: 3%; left: auto; right: 3vw; -webkit-text-stroke-color: #e6d3ad45 }
+  .core-list { max-width: 100%; gap: 26px }
+  .core-list article { gap: 12px }
+  .game-release, .threshold { flex-direction: column; align-items: start }
+  .threshold { gap: 28px; padding-block: 36px }
+  .threshold h2 { --size: 16vw }
+  .threshold button { margin-left: 0; padding: 10px 18px; background: #0008 }
+  .threshold button:hover { background: var(--cream) }
+}

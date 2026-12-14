@@ -1,14 +1,84 @@
-<template>
-<main id="main-content" class="agassu-site">
-<GameShowcase /><GameLaunchCard /><GameLocations />
-<section id="development" class="game-section development-section"><div><span class="section-code">AGASSU / IN DEVELOPMENT</span><h2>Through<br /><em>the looking glass.</em></h2><p>AGASSU is a third-person browser horror game in development. The current local build includes THE BASIN, the station anomaly, a weather hall, combat experiments and an open-world prototype.</p><p>Explore the pool and portal in the interactive scene above. This is a presentation of the world; the game itself runs separately.</p></div><div class="build-spec"><div><span>VERSION</span><strong>DEVELOPMENT PROTOTYPE</strong></div><div><span>GRAPHICS</span><strong>3D / PBR / WebGL</strong></div><div><span>PERSPECTIVE</span><strong>Third person</strong></div><div><span>STATUS</span><strong>In development</strong></div></div></section>
-<section class="game-section game-questions"><span class="section-code">BEFORE YOU ENTER</span><h2>A few things to know.</h2><details><summary>Can I explore the scene?</summary><p>Yes. Select the pool or portal, move your cursor or drag to change the view. Switch between rain, thunderstorms and snow. The portal uses models and its energy shader from AGASSU; the pool is a dedicated environment built for this website.</p></details><details><summary>Where can I play the game?</summary><p>The game runs separately from this interactive preview. When a playable build is available, the launch button will appear above.</p></details><details><summary>Can I reduce the graphics?</summary><p>3D loads only after you select Explore in 3D and starts in light quality. Use the scene controls to pause motion or enable high quality. Returning to the preview pauses rendering, as does scrolling away.</p></details></section>
-<AppFooter />
-</main>
-</template>
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import GameLaunchCard from '../components/site/GameLaunchCard.vue'
-import GameShowcase from '../components/site/GameShowcase.vue'
-import GameLocations from '../components/site/GameLocations.vue'
-import AppFooter from '../components/site/AppFooter.vue'
+
+const views = [
+  { id: 'ref-flower-field', title: 'The meadow', alt: 'Yellow wildflowers beneath a golden sky' },
+  { id: 'final-parking', title: 'Underground parking', alt: 'Empty parking spaces between striped pillars' },
+  { id: 'ref-corner-store', title: 'Corner market', alt: 'A single illuminated shop at night' },
+  { id: 'ref-roof-canyon', title: 'The rooftops', alt: 'A dark rooftop overlooking lit apartment blocks' },
+  { id: 'ref-penthouse', title: 'The penthouse', alt: 'A glowing lamp in front of floor-to-ceiling windows' },
+  { id: 'ref-storm-ocean', title: 'Open water', alt: 'A storm gathering above dark water' },
+  { id: 'ref-fire-exit', title: 'Fire exit', alt: 'A door opening onto the night skyline' },
+]
+const index = ref(0)
+const current = computed(() => views[index.value])
+function step(direction: number) {
+  index.value = (index.value + direction + views.length) % views.length
+}
 </script>
+
+<template>
+  <main id="main-content" class="about-game">
+    <section class="feature-page about-hero">
+      <img class="feature-image" src="/media/game/day-gallery.webp" alt="The player looking down a submerged passage in AGASSU" fetchpriority="high" />
+      <div class="feature-copy">
+        <p class="status-label">AGASSU / In development</p>
+        <h1>About<br />the game<span>.</span></h1>
+        <p>AGASSU is a third-person horror game by Eterium, built for the browser. Walk through a deserted airport, a flooded gallery or a forest at dusk. Look for signs of the people who should be there.</p>
+        <div class="feature-links">
+          <RouterLink class="solid-link" to="/#scene">Explore in 3D <span>⟶</span></RouterLink>
+          <a class="frame-link" href="#gallery">See locations ↓</a>
+        </div>
+      </div>
+    </section>
+    <section id="gallery" class="world-gallery" aria-label="In-game screenshots" aria-roledescription="carousel"
+      @keydown.left.prevent="step(-1)" @keydown.right.prevent="step(1)">
+      <div class="editorial-label"><b>01</b><span>Inside AGASSU</span><i></i><small>In-game captures</small></div>
+      <figure>
+        <img :src="'/media/game/' + current.id + '.webp'" :alt="current.alt" width="1440" height="810" loading="lazy" />
+        <figcaption>
+          <div aria-live="polite" aria-atomic="true">
+            <p>{{ String(index + 1).padStart(2, '0') }} / {{ String(views.length).padStart(2, '0') }}</p>
+            <h2>{{ current.title }}</h2>
+          </div>
+          <div class="gallery-actions">
+            <button aria-label="Previous location" @click="step(-1)">←</button>
+            <button aria-label="Next location" @click="step(1)">→</button>
+          </div>
+        </figcaption>
+      </figure>
+    </section>
+    <section class="game-guide">
+      <div class="editorial-label"><b>02</b><span>Game controls</span><i></i></div>
+      <div class="guide-grid">
+        <div>
+          <h2>Getting around.</h2>
+          <p>The prototype runs in a desktop browser with WebGL. Use a keyboard and mouse to move through the world.</p>
+        </div>
+        <dl>
+          <div><dt>Move</dt><dd>W A S D</dd></div>
+          <div><dt>Run</dt><dd>Shift</dd></div>
+          <div><dt>Look around</dt><dd>Mouse</dd></div>
+          <div><dt>Pause</dt><dd>Esc</dd></div>
+        </dl>
+      </div>
+    </section>
+    <GameLaunchCard />
+    <section class="game-questions">
+      <div class="editorial-label"><b>03</b><span>Before you enter</span><i></i></div>
+      <details>
+        <summary>What can I try on this site?</summary>
+        <p>Explore in 3D opens a preview of two environments. Choose Pool or Portal and drag to look around. In the portal you can switch between rain, a thunderstorm and snow. The game runs separately.</p>
+      </details>
+      <details>
+        <summary>Do I need an account?</summary>
+        <p>The 3D preview and gallery are open to everyone. An Eterium account gives you a profile, friends and messages on this site.</p>
+      </details>
+      <details>
+        <summary>How can I reduce motion or graphics load?</summary>
+        <p>The preview starts in light quality. Open it to pause motion or change quality. If your device is set to reduce motion, the home page waits for you to start 3D. You can also browse the screenshots above without loading the scene.</p>
+      </details>
+    </section>
+  </main>
+</template>

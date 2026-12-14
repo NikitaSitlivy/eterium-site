@@ -75,7 +75,7 @@ function setLocation(next: 'pool' | 'portal') { location.value = next; if (immer
 function setWeather(next: Weather) { weather.value = next; scene?.setWeather(next) }
 function togglePause() { paused.value = !paused.value; scene?.setPaused(paused.value) }
 function toggleQuality() { quality.value = !quality.value; scene?.setQuality(quality.value) }
-function onKey(event: KeyboardEvent) { if (event.key === 'Escape' && immersive.value) void leave() }
+function onKey(event: KeyboardEvent) { if (event.key === 'Escape' && immersive.value && !showcase.value?.closest('[inert]')) void leave() }
 onMounted(() => {
   revealTitle()
   paused.value = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -95,28 +95,34 @@ onBeforeUnmount(() => { unmounted = true; clearTimeout(previewTimer); previewObs
 defineExpose({ enter })
 </script>
 <template>
-  <div ref="showcase" class="game-showcase" :class="{ 'is-immersive': immersive, 'is-storm': location === 'portal' && weather === 'storm' }">
-    <img class="scene-fallback" src="/media/game/pool-poster.jpg" alt="The silent pool in AGASSU" width="1440" height="800" fetchpriority="high" />
+  <div id="scene" ref="showcase" class="game-showcase" :class="{ 'is-immersive': immersive, 'is-storm': location === 'portal' && weather === 'storm' }">
+    <img class="scene-fallback"
+      :src="location === 'portal' ? '/media/game/portal-poster.webp' : '/media/game/pool-poster.jpg'"
+      :alt="location === 'portal' ? 'The glowing portal in AGASSU' : 'The silent pool in AGASSU'" width="1440" height="800" fetchpriority="high" />
     <div ref="host" class="scene-canvas" :class="{ ready }"></div><div class="scene-shade"></div>
     <div v-if="!immersive" class="scene-copy">
       <h1 aria-label="AGASSU"><span v-for="(letter,index) in 'AGASSU'" :key="index" aria-hidden="true">{{ letter }}</span></h1>
-      <div class="hero-side"><p>Liminal<br />horror<br />exploration</p><i></i><p>Some places<br />should stay<br />forgotten.</p></div>
-      <button ref="enterButton" class="reference-enter" @click="enter()">Enter<br />the<br />scene<span>⟶</span></button>
+      <div class="hero-side">
+        <p class="status-label">In development</p>
+        <p>A third-person horror game set in places that feel almost familiar.</p>
+        <RouterLink to="/games/agassu">About the game <span>↗</span></RouterLink>
+      </div>
+      <button ref="enterButton" class="reference-enter" @click="enter()">Explore<br />in 3D<span>⟶</span></button>
     </div>
-      <div class="scene-location" role="group" aria-label="3D environment">
-        <button :aria-pressed="location === 'pool'" @click="immersive ? setLocation('pool') : enter('pool')"><span>01</span> The pool</button>
-        <button :aria-pressed="location === 'portal'" @click="immersive ? setLocation('portal') : enter('portal')"><span>02</span> The portal</button>
+      <div v-if="!immersive || !failed" class="scene-location" role="group" aria-label="3D environment">
+        <button :aria-pressed="location === 'pool'" @click="immersive ? setLocation('pool') : enter('pool')"><span>01</span> Pool</button>
+        <button :aria-pressed="location === 'portal'" @click="immersive ? setLocation('portal') : enter('portal')"><span>02</span> Portal</button>
       </div>
     <template v-if="immersive">
       <button ref="exitButton" class="scene-exit" @click="leave()">← Back to the surface</button>
-      <p v-if="loading || portalLoading" class="scene-loading" role="status">{{ loading ? 'Preparing the scene…' : 'Preparing the portal…' }}</p>
-      <div class="scene-controls">
+      <p v-if="loading || (portalLoading && location === 'portal')" class="scene-loading" role="status">{{ loading ? 'Preparing the scene…' : 'Preparing the portal…' }}</p>
+      <div v-if="!failed" class="scene-controls">
         <div v-if="location === 'portal'" class="weather-controls" role="group" aria-label="Weather"><button v-for="w in weathers" :key="w.id" :aria-pressed="weather === w.id" @click="setWeather(w.id)">{{ w.label }}</button></div>
         <p v-else class="pool-status">THE POOL / INTERACTIVE PREVIEW</p>
         <div class="scene-settings"><button :aria-pressed="paused" @click="togglePause">{{ paused ? 'Resume motion' : 'Pause motion' }}</button><button :aria-pressed="quality" @click="toggleQuality">{{ quality ? 'Quality: high' : 'Quality: light' }}</button></div>
       </div>
-      <p class="scene-instruction">DRAG TO LOOK AROUND · ESC TO RETURN</p>
-      <p v-if="failed" class="scene-error" role="status">3D is unavailable. You can still explore the game below. <button @click="start()">Try again</button></p>
+      <p v-if="!failed && !loading && !paused" class="scene-instruction">DRAG TO LOOK AROUND · ESC TO RETURN</p>
+      <p v-if="failed" class="scene-error" role="status">3D is unavailable. You can browse the screenshots below. <button @click="start()">Try again</button></p>
       <p v-else-if="portalFailed && location === 'portal'" class="scene-error" role="status">Some portal details could not load. Return to the preview and try again later.</p>
     </template>
 

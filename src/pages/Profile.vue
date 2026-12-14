@@ -1,5 +1,6 @@
 <!-- pages/Profile.vue -->
 <script setup lang="ts">
+import RewardIcon from "../components/RewardIcon.vue";
 import { ref, reactive, computed, onMounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useAuth } from "../composables/useAuth";
@@ -352,7 +353,7 @@ onMounted(loadProfile);
 </script>
 
 <template>
-  <main class="eter-page eter-frame profile-page">
+  <main id="main-content" class="eter-page eter-frame profile-page">
     <UiSpinner :overlay="true" :open="pending" label="Loading profile…" />
 
     <div class="profile-hero eter-hero-panel">
@@ -563,14 +564,7 @@ onMounted(loadProfile);
             <div v-else class="inv-grid">
               <div v-for="a in achRows" :key="a.id" class="inv-tile">
                 <div class="inv-imgwrap">
-                  <img
-                    v-if="a.icon_url"
-                    :src="a.icon_url"
-                    :alt="a.title"
-                    class="inv-img"
-                    loading="lazy"
-                  />
-                  <div v-else class="inv-placeholder">🏆</div>
+                  <RewardIcon :name="a.title" :url="a.icon_url" class="inv-img" />
                 </div>
                 <div class="inv-footer">
                   <div class="inv-name" :title="a.title">{{ a.title }}</div>
@@ -606,12 +600,7 @@ onMounted(loadProfile);
             <div class="inv-grid">
               <div v-for="it in invItems" :key="it.key" class="inv-tile">
                 <div class="inv-imgwrap">
-                  <img
-                    :src="it.icon_url || ''"
-                    :alt="it.name"
-                    class="inv-img"
-                    loading="lazy"
-                  />
+                  <RewardIcon :name="it.name" :url="it.icon_url" class="inv-img" />
                 </div>
 
                 <div class="inv-footer">
@@ -640,133 +629,3 @@ onMounted(loadProfile);
     </section>
   </main>
 </template>
-
-<style scoped>
-/* == TYPOGRAPHY == */
-.title-lg{ font-size:18px; font-weight:600; color:rgba(255,255,255,.95); }
-.ok{ color:#b9ffd2; } .err{ color:#ffb4b4; }
-.mono{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
-.link{ color:#cfe0ff; text-decoration:underline dotted; transition:color .2s; }
-.link:hover{ color:#fff; }
-
-.profile-page {
-  padding-top: 24px;
-  padding-bottom: 34px;
-}
-
-.profile-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 34px 36px;
-}
-
-.profile-grid {
-  display: grid;
-  gap: 24px;
-  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
-  margin-top: 24px;
-  padding: 0 24px;
-}
-
-/* == CARD == */
-.card{
-  border:1px solid rgba(255,255,255,.10);
-  border-radius:16px;
-  background:
-    radial-gradient(120% 120% at 10% -20%, rgba(160,190,255,.08), rgba(255,255,255,0) 60%),
-    linear-gradient(180deg, rgba(18,20,26,.9), rgba(12,14,18,.9));
-  box-shadow:0 12px 36px rgba(0,0,0,.45);
-}
-
-/* == AVATAR == */
-.avatar{ width:112px; height:112px; border-radius:9999px; object-fit:cover; border:1px solid rgba(255,255,255,.12); }
-.avatar.placeholder{ display:grid; place-items:center; font-size:28px; font-weight:700; color:rgba(255,255,255,.95); border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.05); }
-
-/* == META == */
-.meta{ width:100%; }
-.meta-row{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-top:1px solid rgba(255,255,255,.08); }
-.meta-row:first-child{ border-top:0; }
-.meta-k{ color:rgba(255,255,255,.7); min-width:88px; font-size:15px; }
-.meta-v{ flex:1; min-width:0; display:flex; align-items:center; justify-content:flex-end; gap:8px; font-size:15px; color:rgba(255,255,255,.92); text-align:right; }
-.break{ max-width:100%; overflow-wrap:anywhere; word-break:break-word; }
-.copied{ color:#9dffbc; font-size:12px; }
-
-/* == BUTTONS == */
-.btn{
-  display:inline-flex; align-items:center; gap:.5rem; padding:.44rem .8rem; border-radius:9999px; font-size:14px;
-  border:1px solid rgba(255,255,255,.16); color:rgba(255,255,255,.92);
-  background: radial-gradient(100% 80% at 20% -20%, rgba(255,255,255,.10) 0, rgba(255,255,255,0) 60%), linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
-  transition:border-color .18s, box-shadow .18s, transform .12s;
-}
-.btn:hover{ border-color:rgba(255,255,255,.24); box-shadow:0 6px 18px rgba(0,0,0,.35); transform:translateY(-1px); }
-.ico{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
-.copy-btn{ display:inline-grid; place-items:center; width:24px; height:24px; border:1px solid rgba(255,255,255,.18); border-radius:6px; background:rgba(255,255,255,.06); transition:border-color .15s, background .15s, transform .1s; }
-.copy-btn:hover{ border-color:rgba(255,255,255,.28); background:rgba(255,255,255,.1); transform:translateY(-1px); }
-
-/* other */
-.sep{ height:1px; background:rgba(255,255,255,.08); }
-.mini-card{ border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:.9rem 1rem; background:rgba(255,255,255,.03);margin-bottom: 20px; }
-.mini-title{ font-weight:600; margin-bottom:.5rem; color:rgba(255,255,255,.95); }
-.mini-body{ color:rgba(255,255,255,.88); }
-.soon{ display:inline-block; padding:.08rem .45rem; border-radius:.5rem; border:1px solid rgba(255,255,255,.18); font-size:.78rem; color:#ffd7a3; background:rgba(255,200,120,.12); }
-.card-max-h{ height:fit-content; }
-
-/* ================== Achievements grid ================== */
-.ach-body{ margin-top:.25rem; }
-.ach-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px; }
-.ach-tile{ display:flex; flex-direction:column; aspect-ratio:1/1; border-radius:12px; overflow:hidden; border:1px solid rgba(255,255,255,.10); background: radial-gradient(120% 120% at 10% -20%, rgba(160,190,255,.06), rgba(255,255,255,0) 60%), rgba(255,255,255,.03); transition:transform .12s, box-shadow .18s, border-color .18s; }
-.ach-tile:hover{ transform:translateY(-2px); border-color:rgba(255,255,255,.18); box-shadow:0 10px 24px rgba(0,0,0,.35); }
-.ach-imgwrap{ flex:1 1 auto; display:flex; align-items:center; justify-content:center; margin:10px 10px 8px; border-radius:10px; border:1px solid rgba(255,255,255,.06); background:rgba(0,0,0,.35); }
-.ach-img{ max-width:76%; max-height:76%; object-fit:contain; }
-.ach-placeholder{ font-size:28px; opacity:.9; }
-.ach-footer{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 10px; min-height:22px; }
-.ach-title{ flex:1 1 auto; min-width:0; font-size:12px; line-height:1.1; color:rgba(255,255,255,.95); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.ach-badge{ font-size:10px; line-height:1; text-transform:uppercase; padding:.2rem .45rem; border-radius:6px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.06); color:rgba(255,255,255,.9); }
-.ach-date{ text-align:center; font-size:10px; line-height:1; color:rgba(255,255,255,.55); padding:6px 10px 8px; }
-.ach-skeleton{ background:linear-gradient(90deg, rgba(255,255,255,.05), rgba(255,255,255,.08), rgba(255,255,255,.05)); background-size:200% 100%; animation:achShimmer 1.2s infinite; }
-@keyframes achShimmer{ 0%{background-position:200% 0} 100%{background-position:-200% 0} }
-
-/* ================== Inventory grid ================== */
-.inv-body{ padding-top:.25rem; }
-.inv-grid{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
-@media (min-width: 480px){ .inv-grid{ grid-template-columns:repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 900px){ .inv-grid{ grid-template-columns:repeat(4, minmax(0, 1fr)); } }
-
-.inv-tile{ aspect-ratio:1/1; display:flex; flex-direction:column; border-radius:12px; overflow:hidden; border:1px solid rgba(255,255,255,.10); background: radial-gradient(120% 120% at 10% -20%, rgba(160,190,255,.06), rgba(255,255,255,0) 60%), rgba(255,255,255,.03); transition:transform .12s, box-shadow .18s, border-color .18s; }
-.inv-tile:hover{ transform:translateY(-2px); border-color:rgba(255,255,255,.18); box-shadow:0 10px 24px rgba(0,0,0,.35); }
-.inv-imgwrap{ flex:1 1 auto; display:flex; align-items:center; justify-content:center; margin:10px; border-radius:10px; border:1px solid rgba(255,255,255,.06); background:rgba(0,0,0,.35); }
-.inv-img{ max-width:78%; max-height:78%; object-fit:contain; filter:drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
-.inv-footer{ display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:0 10px; min-height:22px; }
-.inv-name{ flex:1 1 auto; min-width:0; font-size:12px; line-height:1.1; color:rgba(255,255,255,.95); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.inv-badge{ font-size:10px; line-height:1; text-transform:uppercase; padding:.2rem .45rem; border-radius:6px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.06); color:rgba(255,255,255,.9); }
-.inv-date{ text-align:left; font-size:10px; line-height:1; color:rgba(255,255,255,.55); padding:6px 10px 8px; }
-.inv-skeleton{ background:linear-gradient(90deg, rgba(255,255,255,.05), rgba(255,255,255,.08), rgba(255,255,255,.05)); background-size:200% 100%; animation:invShimmer 1.2s infinite; }
-@keyframes invShimmer{ 0%{background-position:200% 0} 100%{background-position:-200% 0} }
-
-/* Палитра бейджей */
-.badge-legendary{ background:rgba(255,210,90,.18); color:#ffe18a; border:1px solid rgba(255,210,90,.35); }
-.badge-epic{ background:rgba(170,120,255,.18); color:#decbff; border:1px solid rgba(170,120,255,.35); }
-.badge-rare{ background:rgba(110,170,255,.18); color:#cfe3ff; border:1px solid rgba(110,170,255,.35); }
-.badge-uncommon{ background:rgba(90,210,140,.18); color:#c6ffd9; border:1px solid rgba(90,210,140,.35); }
-.badge-common{ background:rgba(255,255,255,.08); color:rgba(255,255,255,.9); border:1px solid rgba(255,255,255,.16); }
-
-@media (max-width: 1024px) {
-  .profile-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 767px) {
-  .profile-hero {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 28px 20px;
-  }
-
-  .profile-grid {
-    padding: 0 8px;
-  }
-}
-</style>

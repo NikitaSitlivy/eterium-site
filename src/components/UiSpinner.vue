@@ -34,8 +34,7 @@ const sizeStyle = computed(() => {
 .spinner{
   border-radius: 9999px;
   border: 3px solid rgba(255,255,255,.18);
-  border-top-color: rgba(160,120,255,.95);
+  border-top-color: var(--red);
   animation: spin .8s linear infinite;
-  box-shadow: 0 0 20px rgba(150,130,255,.15), inset 0 0 6px rgba(255,255,255,.05);
 }
 </style>
